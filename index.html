@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#335c67" />
+    <meta
+      name="description"
+      content="Depurador LOPD Escolar anonimiza imagenes escolares en el navegador, sin subirlas al servidor."
+    />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./public/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./public/icons/icon.svg" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <title>Depurador LOPD Escolar</title>
+    <script src="./vendor/jszip.min.js" defer></script>
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">PWA local-first</p>
+        <h1>Depurador LOPD Escolar</h1>
+      </div>
+      <p class="device-note">Las imágenes se procesan solo en este dispositivo.</p>
+    </header>
+
+    <main class="app-shell">
+      <section class="toolbar" aria-label="Herramientas de edicion">
+        <input
+          id="imageInput"
+          class="visually-hidden"
+          type="file"
+          accept="image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif"
+          multiple
+        />
+        <input
+          id="folderInput"
+          class="visually-hidden"
+          type="file"
+          accept="image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif"
+          webkitdirectory
+          directory
+          multiple
+        />
+        <button id="loadButton" type="button">Cargar imágenes</button>
+        <button id="loadFolderButton" type="button">Cargar carpeta</button>
+        <button id="chooseEvidenceFolderButton" type="button">Elegir USB/carpeta centro</button>
+        <button id="cameraModeButton" type="button">Modo cámara centro</button>
+        <button id="captureButton" type="button">Capturar</button>
+        <button id="stopCameraButton" type="button">Detener cámara</button>
+        <div class="segmented" role="group" aria-label="Modo de trabajo">
+          <button id="isolateMode" class="is-active" type="button">Modo aislar trabajo</button>
+          <button id="coverMode" type="button">Modo tapar zona</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Tipo de seleccion">
+          <button id="polygonShape" class="is-active" type="button">Libre</button>
+          <button id="rectangleShape" type="button">Rectangular</button>
+        </div>
+        <button id="closeSelection" type="button">Cerrar selección</button>
+        <button id="undoButton" type="button">Deshacer</button>
+        <button id="enableAiButton" type="button">Activar IA local</button>
+        <button id="detectButton" type="button">Detectar riesgos</button>
+        <button id="suggestWorkButton" type="button">Sugerir trabajo</button>
+        <button id="applySuggestionButton" type="button">Aplicar sugerencia</button>
+        <button id="batchAiButton" type="button">Preselección lote</button>
+        <label class="select-label">
+          Formato
+          <select id="formatSelect">
+            <option value="image/png">PNG</option>
+            <option value="image/jpeg">JPG</option>
+          </select>
+        </label>
+        <label class="select-label">
+          Exterior
+          <select id="outsideSelect">
+            <option value="white">Blanco</option>
+            <option value="transparent">Transparente</option>
+          </select>
+        </label>
+        <button id="saveButton" type="button">Guardar imagen limpia</button>
+        <button id="nextButton" type="button">Siguiente</button>
+        <button id="zipButton" type="button">Descargar ZIP</button>
+      </section>
+
+      <section class="workspace" aria-label="Area de imagen">
+        <aside class="panel">
+          <h2>Cola</h2>
+          <ol id="imageList" class="image-list" aria-live="polite"></ol>
+          <div class="privacy-box">
+            <strong>Aviso</strong>
+            <p>Esta herramienta ayuda a minimizar datos personales, pero la revisión final corresponde al usuario.</p>
+          </div>
+          <div class="privacy-box subtle">
+            <strong>Privacidad</strong>
+            <p>
+              No se usan subidas, formularios ni APIs externas para procesar imagenes. Los originales viven solo en memoria
+              del navegador durante la sesion.
+            </p>
+          </div>
+          <div class="privacy-box subtle">
+            <strong>IA local</strong>
+            <p>
+              Al activarla, el navegador descarga un modelo de deteccion y lo guarda en Cache API si el dispositivo lo permite.
+              Las imagenes no se envian al modelo externo.
+            </p>
+          </div>
+          <div class="privacy-box subtle">
+            <strong>Cámara centro/USB</strong>
+            <p>
+              Este modo no puede certificar que la carpeta sea una memoria USB; el navegador solo permite seleccionar un destino.
+              La captura no se guarda en galería y se escribe limpia en la carpeta elegida si el navegador lo soporta.
+            </p>
+          </div>
+        </aside>
+
+        <div class="canvas-area">
+          <div id="cameraPanel" class="camera-panel" hidden>
+            <video id="cameraPreview" autoplay playsinline muted></video>
+            <div class="camera-copy">
+              <strong>Cámara centro/USB</strong>
+              <p id="cameraStatus">
+                La captura se mantiene en memoria y se guarda limpia en la carpeta del centro seleccionada.
+              </p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="editorCanvas" aria-label="Editor de imagen"></canvas>
+            <div id="emptyState" class="empty-state">
+              <p>Carga una o varias imagenes para empezar.</p>
+            </div>
+          </div>
+          <p id="statusMessage" class="status" role="status" aria-live="polite">
+            Listo para trabajar sin enviar imagenes al servidor.
+          </p>
+        </div>
+
+        <aside class="panel review-panel">
+          <h2>Revisión visual</h2>
+          <div id="aiPanel" class="ai-panel">
+            <p id="aiStatus">IA local sin activar.</p>
+            <div
+              id="aiProgressWrap"
+              class="progress-wrap"
+              role="progressbar"
+              aria-label="Progreso de carga de IA local"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="aiProgressBar" class="progress-bar"></div>
+            </div>
+            <p id="aiProgressLabel" class="progress-label">El modelo se descargara solo si activas la IA local.</p>
+            <ol id="aiStepList" class="step-list">
+              <li data-step="check">Comprobar conexion y espacio local</li>
+              <li data-step="download">Descargar modelo de deteccion</li>
+              <li data-step="cache">Guardar modelo en cache del navegador</li>
+              <li data-step="ready">Preparar deteccion local</li>
+            </ol>
+            <ul id="aiFindings"></ul>
+          </div>
+          <div id="reviewGrid" class="review-grid" aria-live="polite"></div>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Depurador LOPD Escolar">
+  <rect width="512" height="512" rx="96" fill="#335c67"/>
+  <path d="M118 158c0-24.3 19.7-44 44-44h188c24.3 0 44 19.7 44 44v196c0 24.3-19.7 44-44 44H162c-24.3 0-44-19.7-44-44V158Z" fill="#f8faf8"/>
+  <path d="M158 314l58-68 46 45 42-54 50 77v36H158v-36Z" fill="#8fb996"/>
+  <circle cx="203" cy="194" r="32" fill="#e09f3e"/>
+  <path d="M126 126l260 260" stroke="#9e2a2b" stroke-width="34" stroke-linecap="round"/>
+  <path d="M302 162h70v48h-70zM334 130h48v112h-48z" fill="#9e2a2b"/>
+</svg>

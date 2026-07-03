@@ -1,0 +1,39 @@
+# Dependencias
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Builds y generado
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Datos, backups y logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-*
+*.sql
+*.sql.gz
+backups/
+backup/
+logs/
+*.log
+
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,19 @@
+{
+  "name": "depurador-lopd-escolar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA local-first para anonimizar imagenes escolares en el navegador.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build && cp service-worker.js dist/service-worker.js && cp manifest.json dist/manifest.json",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
