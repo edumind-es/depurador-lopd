@@ -1,6 +1,13 @@
+// Nombre con fecha para que las evidencias de días distintos no coincidan
 export function makeCleanName(index, mimeType) {
   const extension = mimeType === "image/jpeg" ? "jpg" : "png";
-  return `trabajo_limpio_${String(index + 1).padStart(3, "0")}.${extension}`;
+  return `evidencia_${todayStamp()}_${String(index + 1).padStart(3, "0")}.${extension}`;
+}
+
+export function todayStamp() {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export function canvasToBlob(canvas, mimeType) {
@@ -52,15 +59,53 @@ export async function downloadBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function writeBlobToDirectory(directoryHandle, blob, fileName) {
+// Escribe en la carpeta elegida SIN pisar archivos existentes (salvo overwrite explícito).
+// Devuelve el nombre final usado.
+export async function writeBlobToDirectory(directoryHandle, blob, fileName, { overwrite = false } = {}) {
   if (!directoryHandle?.getFileHandle) {
     throw new Error("No hay carpeta destino disponible.");
   }
 
-  const fileHandle = await directoryHandle.getFileHandle(fileName, { create: true });
+  await ensureWritePermission(directoryHandle);
+  const finalName = overwrite ? fileName : await findFreeName(directoryHandle, fileName);
+  const fileHandle = await directoryHandle.getFileHandle(finalName, { create: true });
   const writable = await fileHandle.createWritable();
   await writable.write(blob);
   await writable.close();
+  return finalName;
+}
+
+// El permiso de la carpeta puede caducar (recarga, USB retirado y reinsertado...)
+async function ensureWritePermission(directoryHandle) {
+  if (!directoryHandle.queryPermission) {
+    return;
+  }
+  const options = { mode: "readwrite" };
+  if ((await directoryHandle.queryPermission(options)) === "granted") {
+    return;
+  }
+  if ((await directoryHandle.requestPermission(options)) !== "granted") {
+    throw new Error("Sin permiso de escritura en la carpeta destino.");
+  }
+}
+
+// Busca nombre libre: evidencia.png, evidencia_2.png, evidencia_3.png...
+async function findFreeName(directoryHandle, fileName) {
+  const dot = fileName.lastIndexOf(".");
+  const base = dot > 0 ? fileName.slice(0, dot) : fileName;
+  const extension = dot > 0 ? fileName.slice(dot) : "";
+  for (let attempt = 1; attempt < 1000; attempt++) {
+    const candidate = attempt === 1 ? fileName : `${base}_${attempt}${extension}`;
+    try {
+      await directoryHandle.getFileHandle(candidate);
+    } catch (error) {
+      if (error.name === "NotFoundError") {
+        return candidate;
+      }
+      throw error;
+    }
+  }
+  throw new Error("Demasiados archivos con el mismo nombre en la carpeta destino.");
 }
 
 export async function buildZip(items) {

@@ -1,4 +1,6 @@
-const CACHE_NAME = "depurador-lopd-v4";
+const CACHE_NAME = "depurador-lopd-v5";
+// Ficheros con hash o estables: se sirven desde caché (cache-first)
+const IMMUTABLE_PREFIXES = ["/assets/", "/vendor/", "/icons/"];
 const APP_ASSETS = [
   "./",
   "./index.html"
@@ -23,20 +25,60 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
+  const { request } = event;
+  if (request.method !== "GET") {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(event.request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return response;
-      });
-    })
-  );
+  // Solo gestionamos nuestro dominio; el modelo de IA lo cachea Transformers.js por su cuenta
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  if (IMMUTABLE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  // index.html, manifest, etc.: red primero para que cada despliegue llegue a los usuarios
+  event.respondWith(networkFirst(request));
 });
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(request);
+  await storeIfOk(request, response);
+  return response;
+}
+
+async function networkFirst(request) {
+  try {
+    const response = await fetch(request);
+    await storeIfOk(request, response);
+    return response;
+  } catch (error) {
+    const cached = await caches.match(request);
+    if (cached) {
+      return cached;
+    }
+    // Sin conexión: cualquier navegación abre la app cacheada
+    if (request.mode === "navigate") {
+      const shell = await caches.match("./index.html");
+      if (shell) {
+        return shell;
+      }
+    }
+    throw error;
+  }
+}
+
+async function storeIfOk(request, response) {
+  if (response.ok && response.type === "basic") {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+}

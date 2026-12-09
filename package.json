@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && cp service-worker.js dist/service-worker.js && cp manifest.json dist/manifest.json",
+    "build": "vite build && cp service-worker.js dist/service-worker.js",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

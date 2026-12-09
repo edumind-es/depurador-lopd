@@ -1,4 +1,7 @@
-import { env, pipeline } from "../vendor/transformers.web.min.js";
+import { env, pipeline, RawImage } from "../vendor/transformers.web.min.js";
+// Vite publica estos ficheros en /assets/ con hash; así la IA no depende de rutas fijas ni de CDN externos
+import ortMjsUrl from "../vendor/ort-wasm-simd-threaded.asyncify.mjs?url";
+import ortWasmUrl from "../vendor/ort-wasm-simd-threaded.asyncify.wasm?url";
 
 const MODEL_ID = "Xenova/detr-resnet-50";
 const ESTIMATED_DOWNLOAD_MB = 180;
@@ -7,9 +10,14 @@ const RISK_LABELS = new Set(["person", "cell phone", "laptop", "tv", "book", "ba
 env.allowRemoteModels = true;
 env.allowLocalModels = false;
 env.useBrowserCache = true;
-env.useWasmCache = true;
+// false: el runtime se importa directamente desde /assets/ (la CSP bloquea scripts blob:);
+// la caché offline de esos ficheros la hace el service worker
+env.useWasmCache = false;
 env.cacheKey = "depurador-lopd-modelos";
-env.backends.onnx.wasm.wasmPaths = "./vendor/";
+env.backends.onnx.wasm.wasmPaths = {
+  mjs: new URL(ortMjsUrl, window.location.href).href,
+  wasm: new URL(ortWasmUrl, window.location.href).href
+};
 
 let detectorPromise = null;
 
@@ -53,7 +61,8 @@ export async function loadDetector(onProgress) {
 
 export async function detectRisks(canvas, onProgress) {
   const detector = await loadDetector(onProgress);
-  const detections = await detector(canvas.toDataURL("image/png"), { threshold: 0.55, percentage: false });
+  // Se pasa el canvas directamente: una URL data: obligaría a hacer fetch, y la CSP lo bloquea
+  const detections = await detector(RawImage.fromCanvas(canvas), { threshold: 0.55, percentage: false });
   return detections
     .filter((detection) => RISK_LABELS.has(detection.label))
     .map((detection) => ({

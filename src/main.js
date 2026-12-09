@@ -1,5 +1,5 @@
 import { CanvasEditor } from "./canvas.js";
-import { buildZip, downloadBlob, exportCleanImage, writeBlobToDirectory } from "./export.js";
+import { buildZip, downloadBlob, exportCleanImage, todayStamp, writeBlobToDirectory } from "./export.js";
 
 const imageInput = document.querySelector("#imageInput");
 const folderInput = document.querySelector("#folderInput");
@@ -211,7 +211,44 @@ async function saveCurrentImage() {
     return;
   }
 
+  // Una imagen sin ningún cambio no se considera "limpia" sin confirmación explícita
+  if (item.history.length === 0) {
+    const confirmed = window.confirm(
+      "Esta imagen no tiene ninguna zona tapada ni aislada.\n\n" +
+        "¿Confirmas que la has revisado y no muestra caras, nombres ni otros datos personales?"
+    );
+    if (!confirmed) {
+      setStatus("Guardado cancelado. Tapa o aísla las zonas con datos personales antes de guardar.");
+      return;
+    }
+  }
+
   const exported = await exportCleanImage(canvas, formatSelect.value, state.currentIndex);
+  if (state.evidenceDirectory) {
+    // Si esta imagen ya se guardó en esta carpeta, se reemplaza su propio archivo (no se duplica)
+    const previous = item.written;
+    const reuseName =
+      previous?.directory === state.evidenceDirectory && extensionOf(previous.name) === extensionOf(exported.name)
+        ? previous.name
+        : null;
+    try {
+      exported.name = await writeBlobToDirectory(state.evidenceDirectory, exported.blob, reuseName ?? exported.name, {
+        overwrite: Boolean(reuseName)
+      });
+    } catch (error) {
+      console.warn(error);
+      URL.revokeObjectURL(exported.url);
+      setCameraStatus("No se pudo escribir en la carpeta destino.");
+      setStatus("No se pudo guardar en la carpeta centro/USB (¿USB retirado o permiso denegado?). Vuelve a elegir la carpeta y guarda de nuevo.");
+      return;
+    }
+    item.written = { directory: state.evidenceDirectory, name: exported.name };
+    setStatus(`${exported.name} guardada limpia en la carpeta centro/USB seleccionada.`);
+  } else {
+    await downloadBlob(exported.blob, exported.name);
+    setStatus(`${exported.name} generada sin conservar metadatos ni nombre original.`);
+  }
+
   if (item.exported?.url) {
     URL.revokeObjectURL(item.exported.url);
   }
@@ -219,13 +256,10 @@ async function saveCurrentImage() {
   item.dirty = false;
   renderList();
   renderReview();
-  if (state.evidenceDirectory) {
-    await writeBlobToDirectory(state.evidenceDirectory, exported.blob, exported.name);
-    setStatus(`${exported.name} guardada limpia en la carpeta centro/USB seleccionada.`);
-  } else {
-    await downloadBlob(exported.blob, exported.name);
-    setStatus(`${exported.name} generada sin conservar metadatos ni nombre original.`);
-  }
+}
+
+function extensionOf(fileName) {
+  return fileName.slice(fileName.lastIndexOf(".") + 1);
 }
 
 async function chooseEvidenceFolder() {
@@ -342,11 +376,17 @@ async function downloadZip() {
   }
 
   const blob = await buildZip(state.items);
+  const zipName = `evidencias_${todayStamp()}.zip`;
   if (state.evidenceDirectory) {
-    await writeBlobToDirectory(state.evidenceDirectory, blob, "trabajos_limpios.zip");
-    setStatus("ZIP guardado en la carpeta centro/USB seleccionada.");
+    try {
+      const savedName = await writeBlobToDirectory(state.evidenceDirectory, blob, zipName);
+      setStatus(`${savedName} guardado en la carpeta centro/USB seleccionada.`);
+    } catch (error) {
+      console.warn(error);
+      setStatus("No se pudo guardar el ZIP en la carpeta centro/USB. Vuelve a elegir la carpeta e inténtalo de nuevo.");
+    }
   } else {
-    await downloadBlob(blob, "trabajos_limpios.zip");
+    await downloadBlob(blob, zipName);
     setStatus("ZIP descargado con las imagenes limpias revisadas.");
   }
 }
@@ -427,7 +467,20 @@ async function detectCurrentRisks() {
   if (!state.aiReady) return;
 
   setAiProgress({ phase: "ready", percent: 100, message: "Analizando imagen en este dispositivo.", detail: "La inferencia se ejecuta localmente." });
-  const detections = await state.aiModule.detectRisks(item.canvas, (progress) => reportAiProgress(progress));
+  let detections;
+  try {
+    detections = await state.aiModule.detectRisks(item.canvas, (progress) => reportAiProgress(progress));
+  } catch (error) {
+    console.warn(error);
+    setAiProgress({
+      phase: "ready",
+      percent: 100,
+      message: "No se pudo analizar la imagen.",
+      detail: "Puedes seguir tapando o aislando zonas manualmente.",
+      state: "error"
+    });
+    return;
+  }
   state.currentSuggestions = detections.map((detection) => ({ ...detection, type: "risk" }));
   item.suggestions = state.currentSuggestions;
   editor.setSuggestions(state.currentSuggestions);
@@ -503,7 +556,13 @@ async function runBatchPreselection() {
       message: `Preseleccionando ${index + 1}/${state.items.length}: ${item.label}`,
       detail: "Analisis local en lote."
     });
-    const detections = await state.aiModule.detectRisks(item.canvas, (progress) => reportAiProgress(progress));
+    let detections = [];
+    try {
+      detections = await state.aiModule.detectRisks(item.canvas, (progress) => reportAiProgress(progress));
+    } catch (error) {
+      // Si una imagen falla, el lote continúa con la siguiente
+      console.warn(error);
+    }
     if (detections.length > 0) {
       item.suggestions = detections.map((detection) => ({ ...detection, type: "risk" }));
       changed++;

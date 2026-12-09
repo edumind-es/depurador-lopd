@@ -35,7 +35,9 @@ Limitacion tecnica: la PWA no puede certificar que la carpeta elegida sea fisica
 - No se usa IndexedDB ni localStorage.
 - El destino de camara/USB se mantiene solo en memoria durante la sesion; al recargar hay que seleccionarlo otra vez.
 - La exportacion desde Canvas crea un archivo nuevo sin conservar EXIF, XMP ni IPTC.
-- Los nombres originales no se conservan; se generan nombres como `trabajo_limpio_001.png`.
+- Los nombres originales no se conservan; se generan nombres como `evidencia_2026-12-09_001.png`.
+- Al guardar en carpeta nunca se sobrescriben archivos existentes: si el nombre ya existe se añade `_2`, `_3`...
+- Guardar una imagen sin ninguna zona tapada o aislada exige confirmar que no contiene datos personales.
 - La IA descarga un modelo y binarios WASM para ejecutarse localmente. Transformers.js usa Cache API cuando el navegador lo permite, pero el sistema puede purgar esa cache si falta espacio.
 - La IA es solo una preseleccion: puede omitir datos personales o marcar falsos positivos.
 
