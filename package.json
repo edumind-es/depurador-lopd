@@ -10,7 +10,6 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.2.0",
     "jszip": "^3.10.1"
   },
   "devDependencies": {
