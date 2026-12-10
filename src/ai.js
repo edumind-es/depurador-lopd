@@ -1,76 +1,196 @@
-import { env, pipeline, RawImage } from "../vendor/transformers.web.min.js";
-// Vite publica estos ficheros en /assets/ con hash; así la IA no depende de rutas fijas ni de CDN externos
-import ortMjsUrl from "../vendor/ort-wasm-simd-threaded.asyncify.mjs?url";
-import ortWasmUrl from "../vendor/ort-wasm-simd-threaded.asyncify.wasm?url";
+// Detección local de CARAS con YuNet (OpenCV Zoo, licencia MIT, 232 KB).
+// El modelo y el motor ONNX se sirven desde este mismo servidor: ninguna imagen ni petición sale fuera.
+import * as ort from "../vendor/ort.wasm.min.mjs";
+// Vite publica el motor en /assets/ con hash (el service worker lo guarda para uso sin conexión)
+import ortMjsUrl from "../vendor/ort-wasm-simd-threaded.mjs?url";
+import ortWasmUrl from "../vendor/ort-wasm-simd-threaded.wasm?url";
 
-const MODEL_ID = "Xenova/detr-resnet-50";
-const ESTIMATED_DOWNLOAD_MB = 180;
-const RISK_LABELS = new Set(["person", "cell phone", "laptop", "tv", "book", "backpack", "handbag", "suitcase"]);
+const MODEL_URL = new URL("models/face_detection_yunet_2023mar.onnx", document.baseURI).href;
+const WASM_URL = new URL(ortWasmUrl, window.location.href).href;
+const INPUT = 640; // el modelo exige entrada fija de 640x640
+const STRIDES = [8, 16, 32];
+// Umbral bajo a propósito: en privacidad es preferible un falso positivo que una cara sin tapar
+const SCORE_THRESHOLD = 0.6;
+const NMS_IOU = 0.3;
 
-env.allowRemoteModels = true;
-env.allowLocalModels = false;
-env.useBrowserCache = true;
-// false: el runtime se importa directamente desde /assets/ (la CSP bloquea scripts blob:);
-// la caché offline de esos ficheros la hace el service worker
-env.useWasmCache = false;
-env.cacheKey = "depurador-lopd-modelos";
-env.backends.onnx.wasm.wasmPaths = {
-  mjs: new URL(ortMjsUrl, window.location.href).href,
-  wasm: new URL(ortWasmUrl, window.location.href).href
-};
+ort.env.wasm.wasmPaths = { mjs: new URL(ortMjsUrl, window.location.href).href, wasm: WASM_URL };
+ort.env.wasm.numThreads = 1; // sin hilos: no requiere cabeceras COOP/COEP especiales
+ort.env.wasm.proxy = false;
 
-let detectorPromise = null;
+let sessionPromise = null;
+let queue = Promise.resolve(); // la sesión ONNX no admite ejecuciones simultáneas
 
 export function getModelInfo() {
-  return { id: MODEL_ID, cacheKey: env.cacheKey, estimatedDownloadMb: ESTIMATED_DOWNLOAD_MB };
+  return { id: "YuNet (detector de caras)", estimatedDownloadMb: 13 };
 }
 
 export async function loadDetector(onProgress) {
-  if (!detectorPromise) {
-    detectorPromise = pipeline("object-detection", MODEL_ID, {
-      dtype: "q8",
-      progress_callback: (event) => {
-        if (event.status === "progress_total" && Number.isFinite(event.progress)) {
-          onProgress?.({
-            phase: "download",
-            percent: Math.round(event.progress),
-            message: `Descargando modelo: ${Math.round(event.progress)}%`,
-            detail: formatBytes(event.loaded, event.total)
-          });
-        } else if (event.status === "progress" && event.total) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          onProgress?.({
-            phase: "download",
-            percent,
-            message: `Descargando ${event.file ?? "archivo del modelo"}: ${percent}%`,
-            detail: formatBytes(event.loaded, event.total)
-          });
-        } else if (event.status === "ready") {
-          onProgress?.({ phase: "ready", percent: 100, message: "Modelo cargado y listo." });
-        } else if (event.status) {
-          onProgress?.({
-            phase: event.status === "initiate" ? "download" : "cache",
-            message: `Preparando IA local: ${translateStatus(event.status)}`
-          });
-        }
-      }
+  if (!sessionPromise) {
+    sessionPromise = (async () => {
+      // Se descarga primero el motor con barra de progreso; después ort lo toma de la caché
+      await prefetchWithProgress(WASM_URL, (percent, detail) =>
+        onProgress?.({ phase: "download", percent, message: `Descargando motor de detección: ${percent}%`, detail })
+      );
+      onProgress?.({ phase: "cache", percent: 95, message: "Preparando el detector de caras." });
+      const session = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+      onProgress?.({ phase: "ready", percent: 100, message: "Detector de caras listo." });
+      return session;
+    })().catch((error) => {
+      sessionPromise = null; // permite reintentar
+      throw error;
     });
   }
-  return detectorPromise;
+  return sessionPromise;
 }
 
+// Devuelve las caras encontradas como zonas a tapar (con margen para pelo y orejas)
 export async function detectRisks(canvas, onProgress) {
-  const detector = await loadDetector(onProgress);
-  // Se pasa el canvas directamente: una URL data: obligaría a hacer fetch, y la CSP lo bloquea
-  const detections = await detector(RawImage.fromCanvas(canvas), { threshold: 0.55, percentage: false });
-  return detections
-    .filter((detection) => RISK_LABELS.has(detection.label))
-    .map((detection) => ({
-      label: translateLabel(detection.label),
-      rawLabel: detection.label,
-      score: detection.score,
-      box: normalizeBox(detection.box, canvas)
-    }));
+  const session = await loadDetector(onProgress);
+  const run = queue.then(() => detectFaces(session, canvas));
+  queue = run.catch(() => null);
+  const faces = await run;
+  return faces.map((face) => ({
+    label: "cara",
+    rawLabel: "face",
+    score: face.score,
+    box: expandBox(face, canvas)
+  }));
+}
+
+async function detectFaces(session, canvas) {
+  const found = [];
+  for (const region of planRegions(canvas.width, canvas.height)) {
+    found.push(...(await detectInRegion(session, canvas, region)));
+  }
+  return nonMaxSuppression(found);
+}
+
+// Pasada global (caras grandes) + mosaico solapado a más resolución (caras pequeñas del fondo)
+function planRegions(width, height) {
+  const longSide = Math.max(width, height);
+  const regions = [{ x: 0, y: 0, size: longSide }];
+  if (longSide <= 900) return regions;
+  // Escala 1:1 en fotos normales; en fotos muy grandes se reduce para no tardar demasiado
+  const size = Math.max(INPUT, Math.round(longSide / 3.2));
+  const step = Math.round(size * 0.75);
+  const starts = (total) => {
+    if (total <= size) return [0];
+    const list = [];
+    for (let pos = 0; pos + size < total; pos += step) list.push(pos);
+    list.push(total - size);
+    return list;
+  };
+  for (const y of starts(height)) {
+    for (const x of starts(width)) regions.push({ x, y, size });
+  }
+  return regions;
+}
+
+async function detectInRegion(session, canvas, region) {
+  const scale = INPUT / region.size;
+  const tile = document.createElement("canvas");
+  tile.width = INPUT;
+  tile.height = INPUT;
+  const context = tile.getContext("2d", { willReadFrequently: true });
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, INPUT, INPUT);
+  const sw = Math.min(region.size, canvas.width - region.x);
+  const sh = Math.min(region.size, canvas.height - region.y);
+  context.drawImage(canvas, region.x, region.y, sw, sh, 0, 0, sw * scale, sh * scale);
+
+  // Entrada del modelo: BGR, valores 0-255, formato [1, 3, 640, 640]
+  const { data } = context.getImageData(0, 0, INPUT, INPUT);
+  const plane = INPUT * INPUT;
+  const input = new Float32Array(3 * plane);
+  for (let i = 0; i < plane; i++) {
+    input[i] = data[i * 4 + 2];
+    input[plane + i] = data[i * 4 + 1];
+    input[2 * plane + i] = data[i * 4];
+  }
+  const outputs = await session.run({ input: new ort.Tensor("float32", input, [1, 3, INPUT, INPUT]) });
+
+  // Decodificación igual que cv::FaceDetectorYN (OpenCV)
+  const faces = [];
+  for (const stride of STRIDES) {
+    const cls = outputs[`cls_${stride}`].data;
+    const obj = outputs[`obj_${stride}`].data;
+    const bbox = outputs[`bbox_${stride}`].data;
+    const cols = INPUT / stride;
+    for (let idx = 0; idx < cls.length; idx++) {
+      const score = Math.sqrt(clamp(cls[idx], 0, 1) * clamp(obj[idx], 0, 1));
+      if (score < SCORE_THRESHOLD) continue;
+      const row = Math.floor(idx / cols);
+      const col = idx % cols;
+      const cx = (col + bbox[idx * 4]) * stride;
+      const cy = (row + bbox[idx * 4 + 1]) * stride;
+      const w = Math.exp(bbox[idx * 4 + 2]) * stride;
+      const h = Math.exp(bbox[idx * 4 + 3]) * stride;
+      faces.push({
+        x: region.x + (cx - w / 2) / scale,
+        y: region.y + (cy - h / 2) / scale,
+        width: w / scale,
+        height: h / scale,
+        score
+      });
+    }
+  }
+  return faces;
+}
+
+function nonMaxSuppression(boxes) {
+  const sorted = [...boxes].sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const box of sorted) {
+    if (kept.every((other) => iou(box, other) < NMS_IOU && !contains(other, box))) kept.push(box);
+  }
+  return kept;
+}
+
+function iou(a, b) {
+  const x1 = Math.max(a.x, b.x);
+  const y1 = Math.max(a.y, b.y);
+  const x2 = Math.min(a.x + a.width, b.x + b.width);
+  const y2 = Math.min(a.y + a.height, b.y + b.height);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  return inter / (a.width * a.height + b.width * b.height - inter);
+}
+
+// Una cara pequeña casi entera dentro de otra mayor es la misma (pasada global vs mosaico)
+function contains(outer, inner) {
+  const x1 = Math.max(outer.x, inner.x);
+  const y1 = Math.max(outer.y, inner.y);
+  const x2 = Math.min(outer.x + outer.width, inner.x + inner.width);
+  const y2 = Math.min(outer.y + outer.height, inner.y + inner.height);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  return inter > 0.8 * inner.width * inner.height;
+}
+
+// Margen alrededor de la cara: pelo arriba, orejas a los lados, barbilla abajo
+function expandBox(face, canvas) {
+  const x = clamp(face.x - face.width * 0.25, 0, canvas.width);
+  const y = clamp(face.y - face.height * 0.35, 0, canvas.height);
+  const right = clamp(face.x + face.width * 1.25, 0, canvas.width);
+  const bottom = clamp(face.y + face.height * 1.2, 0, canvas.height);
+  return { x, y, width: right - x, height: bottom - y };
+}
+
+async function prefetchWithProgress(url, onProgress) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`No se pudo descargar el motor (${response.status}).`);
+  const total = Number(response.headers.get("content-length")) || 0;
+  if (!response.body || !total) {
+    await response.arrayBuffer();
+    onProgress(90, "");
+    return;
+  }
+  const reader = response.body.getReader();
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    loaded += value.length;
+    onProgress(Math.min(90, Math.round((loaded / total) * 90)), `${toMb(loaded)} MB de ${toMb(total)} MB`);
+  }
 }
 
 export function suggestWorkArea(canvas) {
@@ -132,55 +252,10 @@ export function suggestWorkArea(canvas) {
   };
 }
 
-function normalizeBox(box, canvas) {
-  const xmin = clamp(box.xmin ?? box.x ?? 0, 0, canvas.width);
-  const ymin = clamp(box.ymin ?? box.y ?? 0, 0, canvas.height);
-  const xmax = clamp(box.xmax ?? xmin + (box.width ?? 0), 0, canvas.width);
-  const ymax = clamp(box.ymax ?? ymin + (box.height ?? 0), 0, canvas.height);
-  const margin = Math.round(Math.min(canvas.width, canvas.height) * 0.015);
-  return {
-    x: clamp(xmin - margin, 0, canvas.width),
-    y: clamp(ymin - margin, 0, canvas.height),
-    width: clamp(xmax - xmin + margin * 2, 0, canvas.width),
-    height: clamp(ymax - ymin + margin * 2, 0, canvas.height)
-  };
-}
-
-function translateLabel(label) {
-  return {
-    person: "persona",
-    "cell phone": "telefono",
-    laptop: "portatil",
-    tv: "pantalla",
-    book: "libro/cuaderno",
-    backpack: "mochila",
-    handbag: "bolso",
-    suitcase: "maleta"
-  }[label] ?? label;
-}
-
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function formatBytes(loaded, total) {
-  if (!Number.isFinite(loaded) || !Number.isFinite(total) || total <= 0) {
-    return "";
-  }
-  return `${toMb(loaded)} MB de ${toMb(total)} MB`;
-}
-
 function toMb(value) {
-  return (value / 1024 / 1024).toFixed(value > 20 * 1024 * 1024 ? 0 : 1);
-}
-
-function translateStatus(status) {
-  return {
-    initiate: "iniciando descarga",
-    download: "descargando",
-    progress: "descargando",
-    progress_total: "descargando",
-    done: "archivo preparado",
-    ready: "listo"
-  }[status] ?? status;
+  return (value / 1024 / 1024).toFixed(1);
 }

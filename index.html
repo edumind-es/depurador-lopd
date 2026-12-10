@@ -6,162 +6,236 @@
     <meta name="theme-color" content="#335c67" />
     <meta
       name="description"
-      content="Depurador LOPD Escolar anonimiza imagenes escolares en el navegador, sin subirlas al servidor."
+      content="Cámara de evidencias LOPD: captura evidencias de aprendizaje y anonimízalas en el propio dispositivo, sin subir nada a internet."
     />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="./public/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./public/icons/icon.svg" />
     <link rel="stylesheet" href="./src/styles.css" />
-    <title>Depurador LOPD Escolar</title>
+    <title>Cámara de evidencias LOPD</title>
     <script src="./vendor/jszip.min.js" defer></script>
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
     <header class="app-header">
       <div>
-        <p class="eyebrow">PWA local-first</p>
-        <h1>Depurador LOPD Escolar</h1>
+        <p class="eyebrow">Evidencias de aprendizaje</p>
+        <h1>Cámara de evidencias LOPD</h1>
       </div>
-      <p class="device-note">Las imágenes se procesan solo en este dispositivo.</p>
+      <p class="device-note">Las imágenes se procesan solo en este dispositivo. Nada se sube a internet.</p>
     </header>
 
+    <nav class="stepper" aria-label="Pasos">
+      <button id="stepTab1" class="step-tab is-current" type="button" data-step="1">
+        <span class="step-number">1</span> Contexto
+      </button>
+      <button id="stepTab2" class="step-tab" type="button" data-step="2" disabled>
+        <span class="step-number">2</span> Capturar
+      </button>
+      <button id="stepTab3" class="step-tab" type="button" data-step="3" disabled>
+        <span class="step-number">3</span> Revisar y guardar
+      </button>
+    </nav>
+
     <main class="app-shell">
-      <section class="toolbar" aria-label="Herramientas de edicion">
-        <input
-          id="imageInput"
-          class="visually-hidden"
-          type="file"
-          accept="image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif"
-          multiple
-        />
-        <input
-          id="folderInput"
-          class="visually-hidden"
-          type="file"
-          accept="image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif"
-          webkitdirectory
-          directory
-          multiple
-        />
-        <button id="loadButton" type="button">Cargar imágenes</button>
-        <button id="loadFolderButton" type="button">Cargar carpeta</button>
-        <button id="chooseEvidenceFolderButton" type="button">Elegir USB/carpeta centro</button>
-        <button id="cameraModeButton" type="button">Modo cámara centro</button>
-        <button id="captureButton" type="button">Capturar</button>
-        <button id="stopCameraButton" type="button">Detener cámara</button>
-        <div class="segmented" role="group" aria-label="Modo de trabajo">
-          <button id="isolateMode" class="is-active" type="button">Modo aislar trabajo</button>
-          <button id="coverMode" type="button">Modo tapar zona</button>
-        </div>
-        <div class="segmented" role="group" aria-label="Tipo de seleccion">
-          <button id="polygonShape" class="is-active" type="button">Libre</button>
-          <button id="rectangleShape" type="button">Rectangular</button>
-        </div>
-        <button id="closeSelection" type="button">Cerrar selección</button>
-        <button id="undoButton" type="button">Deshacer</button>
-        <button id="enableAiButton" type="button">Activar IA local</button>
-        <button id="detectButton" type="button">Detectar riesgos</button>
-        <button id="suggestWorkButton" type="button">Sugerir trabajo</button>
-        <button id="applySuggestionButton" type="button">Aplicar sugerencia</button>
-        <button id="batchAiButton" type="button">Preselección lote</button>
-        <label class="select-label">
-          Formato
-          <select id="formatSelect">
-            <option value="image/png">PNG</option>
-            <option value="image/jpeg">JPG</option>
-          </select>
-        </label>
-        <label class="select-label">
-          Exterior
-          <select id="outsideSelect">
-            <option value="white">Blanco</option>
-            <option value="transparent">Transparente</option>
-          </select>
-        </label>
-        <button id="saveButton" type="button">Guardar imagen limpia</button>
-        <button id="nextButton" type="button">Siguiente</button>
-        <button id="zipButton" type="button">Descargar ZIP</button>
+      <!-- PASO 1: contexto y destino -->
+      <section id="step1" class="step" aria-labelledby="stepTab1">
+        <form id="contextForm" class="card context-form" novalidate>
+          <h2>¿De qué son las evidencias?</h2>
+          <div class="field-row">
+            <label class="field">
+              Curso / grupo
+              <input id="courseInput" type="text" inputmode="text" maxlength="10" placeholder="5A" required autocomplete="off" />
+            </label>
+            <label class="field">
+              Área
+              <select id="areaSelect" required></select>
+            </label>
+          </div>
+          <label class="field">
+            Actividad o situación de aprendizaje
+            <input id="activityInput" type="text" maxlength="60" placeholder="Situación 3 - Saltos" required autocomplete="off" />
+          </label>
+          <p class="hint">No escribas nombres de alumnos: el nombre del archivo se forma con estos datos.</p>
+          <p class="hint">Ejemplo de archivo: <code id="namePreview">2026-12-10_5A_EF_Situacion3Saltos_001.jpg</code></p>
+          <label class="check remember-check">
+            <input id="rememberCheck" type="checkbox" />
+            Recordar curso, área y carpeta en este dispositivo (nunca se guardan fotos).
+          </label>
+
+          <h2>¿Dónde se guardan?</h2>
+          <div id="destinationOptions" class="destination-options" role="radiogroup" aria-label="Destino"></div>
+          <div id="folderRow" class="folder-row" hidden>
+            <button id="chooseFolderButton" type="button" class="secondary">Elegir carpeta o USB</button>
+            <span id="folderLabel" class="folder-label">Ninguna carpeta elegida</span>
+          </div>
+
+          <details class="more-options">
+            <summary>Formato de imagen</summary>
+            <label class="field">
+              Formato
+              <select id="formatSelect">
+                <option value="image/jpeg">JPG (recomendado, ocupa menos)</option>
+                <option value="image/png">PNG (admite fondo transparente)</option>
+              </select>
+            </label>
+          </details>
+
+          <p id="contextError" class="form-error" role="alert"></p>
+          <button id="startButton" type="submit" class="primary-action">Empezar a capturar</button>
+        </form>
       </section>
 
-      <section class="workspace" aria-label="Area de imagen">
-        <aside class="panel">
-          <h2>Cola</h2>
-          <ol id="imageList" class="image-list" aria-live="polite"></ol>
-          <div class="privacy-box">
-            <strong>Aviso</strong>
-            <p>Esta herramienta ayuda a minimizar datos personales, pero la revisión final corresponde al usuario.</p>
-          </div>
-          <div class="privacy-box subtle">
-            <strong>Privacidad</strong>
-            <p>
-              No se usan subidas, formularios ni APIs externas para procesar imagenes. Los originales viven solo en memoria
-              del navegador durante la sesion.
-            </p>
-          </div>
-          <div class="privacy-box subtle">
-            <strong>IA local</strong>
-            <p>
-              Al activarla, el navegador descarga un modelo de deteccion y lo guarda en Cache API si el dispositivo lo permite.
-              Las imagenes no se envian al modelo externo.
-            </p>
-          </div>
-          <div class="privacy-box subtle">
-            <strong>Cámara centro/USB</strong>
-            <p>
-              Este modo no puede certificar que la carpeta sea una memoria USB; el navegador solo permite seleccionar un destino.
-              La captura no se guarda en galería y se escribe limpia en la carpeta elegida si el navegador lo soporta.
-            </p>
-          </div>
-        </aside>
-
-        <div class="canvas-area">
+      <!-- PASO 2: captura -->
+      <section id="step2" class="step" aria-labelledby="stepTab2" hidden>
+        <div class="card">
+          <p id="contextSummary" class="context-summary"></p>
+          <input id="nativeCameraInput" class="visually-hidden" type="file" accept="image/*" capture="environment" />
+          <input
+            id="imageInput"
+            class="visually-hidden"
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif"
+            multiple
+          />
           <div id="cameraPanel" class="camera-panel" hidden>
             <video id="cameraPreview" autoplay playsinline muted></video>
-            <div class="camera-copy">
-              <strong>Cámara centro/USB</strong>
-              <p id="cameraStatus">
-                La captura se mantiene en memoria y se guarda limpia en la carpeta del centro seleccionada.
-              </p>
+          </div>
+          <div class="capture-actions">
+            <button id="takePhotoButton" type="button" class="primary-action">Hacer foto</button>
+            <button id="uploadButton" type="button" class="secondary">Añadir fotos existentes</button>
+            <button id="stopCameraButton" type="button" class="secondary" hidden>Apagar cámara</button>
+          </div>
+          <p id="cameraStatus" class="hint">Las fotos se quedan en la memoria de la app; no se guardan en la galería.</p>
+        </div>
+        <div class="card">
+          <h2>Lote actual <span id="batchCount" class="badge">0</span></h2>
+          <ol id="captureStrip" class="thumb-strip" aria-live="polite"></ol>
+          <button id="toReviewButton" type="button" class="primary-action" disabled>Revisar el lote</button>
+        </div>
+      </section>
+
+      <!-- PASO 3: revisión, depuración y guardado -->
+      <section id="step3" class="step review-layout" aria-labelledby="stepTab3" hidden>
+        <div class="editor-column">
+          <div class="tools card">
+            <div class="segmented" role="group" aria-label="Modo de trabajo">
+              <button id="isolateMode" class="is-active" type="button">Aislar trabajo</button>
+              <button id="coverMode" type="button">Tapar zona</button>
+              <button id="straightenMode" type="button">Enderezar hoja</button>
             </div>
+            <div class="segmented" role="group" aria-label="Tipo de selección">
+              <button id="polygonShape" class="is-active" type="button">Libre</button>
+              <button id="rectangleShape" type="button">Rectángulo</button>
+            </div>
+            <button id="closeSelection" type="button">Aplicar selección</button>
+            <button id="undoButton" type="button" class="secondary">Deshacer</button>
+            <label class="select-label">
+              Tapar con
+              <select id="coverStyleSelect">
+                <option value="pixel">Pixelado</option>
+                <option value="gris">Gris sólido</option>
+              </select>
+            </label>
+            <label class="select-label">
+              Exterior
+              <select id="outsideSelect">
+                <option value="white">Blanco</option>
+                <option value="transparent">Transparente</option>
+              </select>
+            </label>
+          </div>
+          <div id="faceBar" class="face-bar" role="status" aria-live="polite" hidden>
+            <p id="faceText"></p>
+            <button id="pixelateFacesButton" type="button" hidden>Pixelar caras</button>
           </div>
           <div class="canvas-wrap">
             <canvas id="editorCanvas" aria-label="Editor de imagen"></canvas>
             <div id="emptyState" class="empty-state">
-              <p>Carga una o varias imagenes para empezar.</p>
+              <p>No hay fotos en el lote.</p>
             </div>
           </div>
-          <p id="statusMessage" class="status" role="status" aria-live="polite">
-            Listo para trabajar sin enviar imagenes al servidor.
-          </p>
+          <div class="confirm-box card">
+            <label class="check">
+              <input id="confirmCheck" type="checkbox" />
+              He comprobado que esta imagen no muestra caras, nombres ni otros datos personales.
+            </label>
+            <div class="confirm-actions">
+              <button id="markReviewedButton" type="button" class="primary-action">Revisada, siguiente</button>
+              <button id="removeButton" type="button" class="danger-link">Quitar del lote</button>
+            </div>
+          </div>
+          <p id="statusMessage" class="status" role="status" aria-live="polite"></p>
         </div>
 
-        <aside class="panel review-panel">
-          <h2>Revisión visual</h2>
-          <div id="aiPanel" class="ai-panel">
-            <p id="aiStatus">IA local sin activar.</p>
-            <div
-              id="aiProgressWrap"
-              class="progress-wrap"
-              role="progressbar"
-              aria-label="Progreso de carga de IA local"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="0"
-            >
-              <div id="aiProgressBar" class="progress-bar"></div>
-            </div>
-            <p id="aiProgressLabel" class="progress-label">El modelo se descargara solo si activas la IA local.</p>
-            <ol id="aiStepList" class="step-list">
-              <li data-step="check">Comprobar conexion y espacio local</li>
-              <li data-step="download">Descargar modelo de deteccion</li>
-              <li data-step="cache">Guardar modelo en cache del navegador</li>
-              <li data-step="ready">Preparar deteccion local</li>
-            </ol>
-            <ul id="aiFindings"></ul>
+        <aside class="side-column">
+          <div class="card">
+            <h2>Lote <span id="reviewCount" class="badge">0/0</span></h2>
+            <ol id="imageList" class="thumb-strip vertical" aria-live="polite"></ol>
+            <button id="saveBatchButton" type="button" class="primary-action" disabled>Guardar</button>
+            <p id="saveHint" class="hint"></p>
+            <button id="moreCapturesButton" type="button" class="secondary">Hacer más fotos</button>
           </div>
-          <div id="reviewGrid" class="review-grid" aria-live="polite"></div>
+
+          <details class="card ai-details">
+            <summary>Detección de caras (local)</summary>
+            <label class="check">
+              <input id="autoFacesCheck" type="checkbox" checked />
+              Buscar caras automáticamente al abrir cada foto
+            </label>
+            <div class="tools-column">
+              <button id="enableAiButton" type="button" class="secondary">Preparar detector</button>
+              <button id="detectButton" type="button" class="secondary">Buscar caras en esta foto</button>
+              <button id="batchAiButton" type="button" class="secondary">Buscar caras en todo el lote</button>
+              <button id="suggestWorkButton" type="button" class="secondary">Sugerir zona del trabajo</button>
+              <button id="applySuggestionButton" type="button" class="secondary">Aplicar sugerencia</button>
+            </div>
+            <div id="aiPanel" class="ai-panel">
+              <p id="aiStatus">Detector sin preparar.</p>
+              <div
+                id="aiProgressWrap"
+                class="progress-wrap"
+                role="progressbar"
+                aria-label="Progreso de carga de IA local"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div id="aiProgressBar" class="progress-bar"></div>
+              </div>
+              <p id="aiProgressLabel" class="progress-label">El detector se descarga de este mismo servidor una sola vez (unos 13 MB).</p>
+              <ol id="aiStepList" class="step-list">
+                <li data-step="check">Comprobar conexión y espacio local</li>
+                <li data-step="download">Descargar motor de detección</li>
+                <li data-step="cache">Cargar detector de caras</li>
+                <li data-step="ready">Listo para buscar caras</li>
+              </ol>
+              <ul id="aiFindings"></ul>
+            </div>
+          </details>
         </aside>
       </section>
+
+      <details class="privacy-details">
+        <summary>Privacidad</summary>
+        <p>
+          No hay subidas, formularios ni servicios externos para procesar imágenes. Las fotos viven solo en la memoria del
+          navegador mientras la app está abierta y se guardan sin metadatos (ni GPS, ni fecha de cámara, ni nombre original).
+        </p>
+        <p>
+          La app ayuda a minimizar datos personales, pero la revisión final de cada imagen corresponde al docente. El navegador
+          no puede certificar que la carpeta elegida sea una memoria USB.
+        </p>
+        <p>
+          El detector de caras (YuNet, OpenCV) se descarga de este mismo servidor una sola vez y funciona en el dispositivo.
+          La app no se conecta a ningún servicio externo y las imágenes nunca salen del dispositivo. Detectar caras es una
+          ayuda: puede no ver alguna, así que revisa siempre cada foto.
+        </p>
+        <p>
+          Si marcas «Recordar», este navegador guarda solo el curso, el área y el acceso a la carpeta elegida. Nunca guarda
+          fotos. Desmarca la casilla para olvidarlo.
+        </p>
+      </details>
     </main>
   </body>
 </html>

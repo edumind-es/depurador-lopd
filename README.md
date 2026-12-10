@@ -1,45 +1,47 @@
-# Depurador LOPD Escolar
+# Cámara de evidencias LOPD (Depurador LOPD Escolar)
 
-PWA local-first para anonimizar imagenes escolares sin subirlas al servidor. Todo el trabajo se hace en el navegador con JavaScript, Canvas y APIs locales.
+PWA local-first para capturar evidencias de aprendizaje ya anonimizadas, sin subirlas al servidor. Todo el trabajo se hace en el navegador con JavaScript, Canvas y APIs locales.
 
-## Uso
+## Uso: 3 pasos (multidispositivo)
 
-1. Abre la aplicacion en el navegador.
-2. Pulsa **Cargar imagenes** y elige JPG, JPEG, PNG o HEIC/HEIF si tu navegador lo soporta.
-   Tambien puedes usar **Cargar carpeta** en navegadores de escritorio compatibles.
-3. Usa **Modo aislar trabajo** para conservar solo el interior de una seleccion.
-4. Usa **Modo tapar zona** para cubrir una zona con un bloque gris.
-5. Elige seleccion **Libre** o **Rectangular**.
-6. Pulsa **Cerrar seleccion** para aplicar el cambio.
-7. Opcionalmente pulsa **Activar IA local** para descargar el modelo de deteccion en el navegador.
-   La app mostrara una barra de progreso, comprobacion de conexion/espacio y mensajes de cache.
-8. Usa **Detectar riesgos**, **Sugerir trabajo** o **Preseleccion lote** como ayuda editable.
-9. Revisa visualmente la miniatura generada con **Guardar imagen limpia**.
-10. Cuando todas esten revisadas, pulsa **Descargar ZIP**.
+1. **Contexto.** Curso, área y actividad. Con ellos se forma el nombre de cada archivo
+   (`2026-12-10_5A_EF_Situacion3Saltos_001.jpg`). No se escriben nombres de alumnos.
+   Se elige el destino; la app ofrece solo los que el navegador permite, el mejor primero:
+   - **Carpeta o USB**: escritura directa (Chrome/Edge de escritorio, Chromebook).
+   - **Compartir**: menú Compartir del sistema → Archivos, USB, Drive, OneDrive (iPad, iPhone, Android).
+   - **Descargar**: siempre disponible (una imagen suelta o un ZIP si son varias).
+2. **Capturar.** En tablet y móvil se abre la cámara del sistema; en ordenador, la cámara en directo.
+   También se pueden añadir fotos existentes. Las fotos forman un lote en memoria; no van a la galería.
+3. **Revisar y guardar.** Para cada foto:
+   - Al abrirla se **buscan caras automáticamente** (en el dispositivo) y se marcan en rojo;
+     **Pixelar N caras** las tapa de un toque y se vuelve a buscar por si quedó alguna.
+   - **Aislar trabajo** (conserva solo lo seleccionado), **Tapar zona** (pixelado o gris, libre o rectángulo)
+     y **Enderezar hoja** (se tocan las 4 esquinas y se corrige la perspectiva).
+   - Marcar *"He comprobado que esta imagen no muestra caras, nombres ni otros datos personales"*.
+     Cualquier edición posterior obliga a confirmar de nuevo. Solo las fotos revisadas se guardan.
 
-## Modo camara centro/USB
+Con cada guardado se añade un registro CSV sin datos personales (fecha, hora, curso, área, actividad, archivo).
+En carpeta se acumula en `registro_evidencias.csv`; al compartir o descargar va junto a las imágenes.
 
-1. Pulsa **Elegir USB/carpeta centro** y selecciona la carpeta de la memoria/documentacion del centro.
-2. Pulsa **Modo camara centro**.
-3. Captura la imagen. La captura se pasa a memoria del navegador y no se guarda en la galeria.
-4. Depura la imagen con las mismas herramientas.
-5. Pulsa **Guardar imagen limpia** para escribir el archivo limpio directamente en la carpeta elegida.
-
-Limitacion tecnica: la PWA no puede certificar que la carpeta elegida sea fisicamente una memoria USB. El navegador solo concede acceso a una carpeta seleccionada por la persona usuaria. En navegadores sin File System Access API, este modo no puede escribir directamente a carpeta y se mantiene la descarga normal.
+Limitación técnica: la PWA no puede certificar que la carpeta elegida sea físicamente una memoria USB.
 
 ## Privacidad
 
 - Las imagenes no se envian al servidor.
 - No se usan formularios ni APIs externas para procesar imagenes.
 - Los originales solo viven en memoria durante la sesion del navegador.
-- No se usa IndexedDB ni localStorage.
-- El destino de camara/USB se mantiene solo en memoria durante la sesion; al recargar hay que seleccionarlo otra vez.
+- No se usa localStorage. IndexedDB solo se usa si se marca **Recordar**: guarda el curso, el área y el acceso
+  a la carpeta elegida (nunca fotos). Al desmarcar la casilla se borra.
+- Sin **Recordar**, el contexto y la carpeta destino viven solo en memoria; al recargar hay que elegirlos otra vez.
 - La exportacion desde Canvas crea un archivo nuevo sin conservar EXIF, XMP ni IPTC.
-- Los nombres originales no se conservan; se generan nombres como `evidencia_2026-12-09_001.png`.
-- Al guardar en carpeta nunca se sobrescriben archivos existentes: si el nombre ya existe se añade `_2`, `_3`...
-- Guardar una imagen sin ninguna zona tapada o aislada exige confirmar que no contiene datos personales.
-- La IA descarga un modelo y binarios WASM para ejecutarse localmente. Transformers.js usa Cache API cuando el navegador lo permite, pero el sistema puede purgar esa cache si falta espacio.
-- La IA es solo una preseleccion: puede omitir datos personales o marcar falsos positivos.
+- Los nombres originales no se conservan; se generan a partir del contexto (`fecha_curso_area_actividad_NNN`).
+- Al guardar en carpeta nunca se sobrescriben archivos existentes: la numeración continúa tras los que ya hay y, si aun así coincide, se añade `_2`, `_3`...
+- Cada imagen exige confirmar expresamente que no contiene datos personales antes de poder guardarse.
+- La detección de caras usa **YuNet** (OpenCV Zoo, licencia MIT, 232 KB) con ONNX Runtime Web (MIT), ambos
+  servidos desde este mismo servidor (`/models/`, `/assets/`). La app no se conecta a ningún servicio externo:
+  la CSP limita `connect-src` a `'self'`.
+- La primera vez se descargan unos 13 MB (motor WASM); el service worker los guarda para uso sin conexión.
+- La detección es una ayuda: puede omitir alguna cara (de perfil, muy pequeña o tapada) o marcar falsos positivos.
 
 Aviso: esta herramienta ayuda a minimizar datos personales, pero la revision final corresponde al usuario.
 
@@ -60,7 +62,7 @@ npm run build
 
 El `service-worker.js` cachea la aplicacion para que funcione offline tras la primera carga correcta.
 
-La IA necesita una primera activacion con conexion para descargar el modelo desde Hugging Face. Despues intenta reutilizar la cache local del navegador.
+El detector de caras se descarga del propio servidor la primera vez que se usa; después funciona sin conexión.
 
 ## Produccion Docker
 

@@ -1,6 +1,6 @@
-const CACHE_NAME = "depurador-lopd-v5";
+const CACHE_NAME = "depurador-lopd-v6";
 // Ficheros con hash o estables: se sirven desde caché (cache-first)
-const IMMUTABLE_PREFIXES = ["/assets/", "/vendor/", "/icons/"];
+const IMMUTABLE_PREFIXES = ["/assets/", "/vendor/", "/icons/", "/models/"];
 const APP_ASSETS = [
   "./",
   "./index.html"
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Solo gestionamos nuestro dominio; el modelo de IA lo cachea Transformers.js por su cuenta
+  // Solo gestionamos nuestro dominio (la app no usa recursos externos)
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
     return;

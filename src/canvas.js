@@ -1,4 +1,8 @@
+import { enderezar, ordenarEsquinas } from "./perspectiva.js";
+
 const COVER_COLOR = "#8f8f8f";
+// Bloques que cruzan la zona al pixelar: pocos bloques = imposible reconocer una cara
+const PIXEL_BLOCKS = 7;
 
 export class CanvasEditor {
   constructor(canvas, onStatus) {
@@ -9,6 +13,7 @@ export class CanvasEditor {
     this.mode = "isolate";
     this.shape = "polygon";
     this.outside = "white";
+    this.coverStyle = "pixel"; // "pixel" (pixelado) o "gris" (bloque sólido)
     this.points = [];
     this.rect = null;
     this.suggestions = [];
@@ -27,9 +32,19 @@ export class CanvasEditor {
     this.points = [];
     this.rect = null;
     this.dragStart = null;
-    this.canvas.width = item.canvas.width;
-    this.canvas.height = item.canvas.height;
+    this.syncSize();
+  }
+
+  // El canvas visible adopta el tamaño de la imagen (cambia al enderezar o deshacer)
+  syncSize() {
+    this.canvas.width = this.item.canvas.width;
+    this.canvas.height = this.item.canvas.height;
     this.render();
+  }
+
+  // En "enderezar" siempre se trabaja con 4 puntos, sea cual sea la forma elegida
+  activeShape() {
+    return this.mode === "straighten" ? "polygon" : this.shape;
   }
 
   setSuggestions(suggestions) {
@@ -58,6 +73,10 @@ export class CanvasEditor {
     this.outside = outside;
   }
 
+  setCoverStyle(style) {
+    this.coverStyle = style;
+  }
+
   clearSelection() {
     this.points = [];
     this.rect = null;
@@ -72,8 +91,15 @@ export class CanvasEditor {
     }
 
     const previous = this.item.history.pop();
+    // Si el cambio deshecho alteró el tamaño (enderezar), se recupera el tamaño anterior
+    if (previous.width !== this.item.canvas.width || previous.height !== this.item.canvas.height) {
+      this.item.canvas.width = previous.width;
+      this.item.canvas.height = previous.height;
+    }
     this.item.context.putImageData(previous, 0, 0);
-    this.item.dirty = true;
+    this.syncSize();
+    // Deshacer también invalida la revisión hecha sobre la versión anterior
+    this.markDirty();
     this.clearSelection();
     this.onStatus("Ultimo cambio deshecho.");
   }
@@ -84,19 +110,37 @@ export class CanvasEditor {
       return false;
     }
 
-    if (this.shape === "polygon" && this.points.length < 3) {
+    if (this.mode === "straighten" && this.points.length !== 4) {
+      this.onStatus("Toca las 4 esquinas de la hoja antes de aplicar.");
+      return false;
+    }
+
+    if (this.activeShape() === "polygon" && this.points.length < 3) {
       this.onStatus("Anade al menos tres puntos para cerrar la seleccion libre.");
       return false;
     }
 
-    if (this.shape === "rectangle" && !this.rect) {
+    if (this.activeShape() === "rectangle" && !this.rect) {
       this.onStatus("Dibuja un rectangulo antes de cerrar la seleccion.");
       return false;
     }
 
-    this.applySelection();
+    try {
+      this.applySelection();
+    } catch (error) {
+      console.warn(error);
+      this.item.history.pop();
+      this.onStatus("No se pudo aplicar: revisa que las esquinas formen la hoja.");
+      return false;
+    }
     this.clearSelection();
-    this.onStatus(this.mode === "isolate" ? "Trabajo aislado. Revisa el resultado." : "Zona tapada. Revisa el resultado.");
+    this.onStatus(
+      {
+        isolate: "Trabajo aislado. Revisa el resultado.",
+        cover: "Zona tapada. Revisa el resultado.",
+        straighten: "Hoja enderezada. Revisa el resultado."
+      }[this.mode]
+    );
     return true;
   }
 
@@ -113,20 +157,36 @@ export class CanvasEditor {
     const point = this.getCanvasPoint(event);
     this.pointerDown = true;
 
-    if (this.shape === "rectangle") {
+    if (this.activeShape() === "rectangle") {
       this.dragStart = point;
       this.rect = { x: point.x, y: point.y, width: 0, height: 0 };
       this.render();
       return;
     }
 
+    if (this.mode === "straighten") {
+      if (this.points.length < 4) {
+        this.points.push(point);
+      } else {
+        // Con 4 esquinas puestas, tocar cerca de una la recoloca
+        this.points[nearestIndex(this.points, point)] = point;
+      }
+      this.render();
+      this.onStatus(
+        this.points.length < 4
+          ? `Esquina ${this.points.length} de 4 marcada.`
+          : "4 esquinas marcadas. Toca cerca de una para ajustarla o pulsa Aplicar."
+      );
+      return;
+    }
+
     this.points.push(point);
     this.render();
-    this.onStatus("Punto anadido. Usa Cerrar seleccion para aplicar.");
+    this.onStatus("Punto añadido. Pulsa Aplicar selección cuando hayas rodeado la zona.");
   }
 
   handlePointerMove(event) {
-    if (!this.item || !this.pointerDown || this.shape !== "rectangle" || !this.dragStart) {
+    if (!this.item || !this.pointerDown || this.activeShape() !== "rectangle" || !this.dragStart) {
       return;
     }
     event.preventDefault();
@@ -136,7 +196,7 @@ export class CanvasEditor {
   }
 
   handlePointerUp(event) {
-    if (this.shape === "rectangle" && this.rect && Math.abs(this.rect.width) > 4 && Math.abs(this.rect.height) > 4) {
+    if (this.activeShape() === "rectangle" && this.rect && Math.abs(this.rect.width) > 4 && Math.abs(this.rect.height) > 4) {
       this.onStatus("Rectangulo preparado. Usa Cerrar seleccion para aplicar.");
     }
     this.cancelPointer(event);
@@ -172,6 +232,8 @@ export class CanvasEditor {
 
     if (this.mode === "isolate") {
       this.applyIsolate();
+    } else if (this.mode === "straighten") {
+      this.applyStraighten();
     } else {
       this.applyCover();
     }
@@ -186,14 +248,16 @@ export class CanvasEditor {
     }
 
     this.saveHistory();
-    const { context } = this.item;
-    context.save();
-    context.fillStyle = COVER_COLOR;
-    boxes.forEach((box) => context.fillRect(box.x, box.y, box.width, box.height));
-    context.restore();
+    boxes.forEach((box) => {
+      const clamped = clampBox(box, this.item.canvas);
+      this.coverArea(clamped, (context) => {
+        context.beginPath();
+        context.rect(clamped.x, clamped.y, clamped.width, clamped.height);
+      });
+    });
     this.markDirty();
     this.setSuggestions([]);
-    this.onStatus(`${boxes.length} zona(s) sugerida(s) tapada(s). Revisa el resultado.`);
+    this.onStatus(`${boxes.length} zona(s) ${this.coverStyle === "pixel" ? "pixelada(s)" : "tapada(s)"}. Revisa el resultado.`);
     return true;
   }
 
@@ -247,22 +311,64 @@ export class CanvasEditor {
   }
 
   applyCover() {
-    const { context } = this.item;
+    this.coverArea(clampBox(this.selectionBounds(), this.item.canvas), (context) => this.drawSelectionPath(context));
+  }
+
+  // Tapa una zona (definida por su contorno) con pixelado o con gris sólido
+  coverArea(bounds, tracePath) {
+    const { canvas, context } = this.item;
+    if (bounds.width < 1 || bounds.height < 1) return;
     context.save();
-    this.drawSelectionPath(context);
-    context.fillStyle = COVER_COLOR;
-    context.fill();
+    tracePath(context);
+    context.clip();
+    if (this.coverStyle === "pixel") {
+      // Se reduce la zona a unos pocos bloques (media de color) y se amplía sin suavizar
+      const block = Math.max(6, Math.round(Math.min(bounds.width, bounds.height) / PIXEL_BLOCKS));
+      const small = document.createElement("canvas");
+      small.width = Math.max(1, Math.round(bounds.width / block));
+      small.height = Math.max(1, Math.round(bounds.height / block));
+      const smallContext = small.getContext("2d");
+      smallContext.imageSmoothingQuality = "high";
+      smallContext.drawImage(canvas, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, small.width, small.height);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(small, 0, 0, small.width, small.height, bounds.x, bounds.y, bounds.width, bounds.height);
+    } else {
+      context.fillStyle = COVER_COLOR;
+      context.fill();
+    }
     context.restore();
+  }
+
+  // Sustituye la imagen por la hoja enderezada (cambia el tamaño de la imagen)
+  applyStraighten() {
+    const result = enderezar(this.item.canvas, this.points);
+    this.item.canvas.width = result.width;
+    this.item.canvas.height = result.height;
+    this.item.context.drawImage(result, 0, 0);
+    this.syncSize();
+  }
+
+  selectionBounds() {
+    if (this.activeShape() === "rectangle" && this.rect) {
+      return { ...this.rect };
+    }
+    const xs = this.points.map((point) => point.x);
+    const ys = this.points.map((point) => point.y);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
   }
 
   drawSelectionPath(context) {
     context.beginPath();
-    if (this.shape === "rectangle" && this.rect) {
+    if (this.activeShape() === "rectangle" && this.rect) {
       context.rect(this.rect.x, this.rect.y, this.rect.width, this.rect.height);
       return;
     }
 
-    this.points.forEach((point, index) => {
+    // En enderezar, las esquinas se unen en orden aunque se hayan tocado desordenadas
+    const points = this.mode === "straighten" && this.points.length === 4 ? ordenarEsquinas(this.points) : this.points;
+    points.forEach((point, index) => {
       if (index === 0) {
         context.moveTo(point.x, point.y);
       } else {
@@ -309,8 +415,8 @@ export class CanvasEditor {
   }
 
   drawOverlay() {
-    const hasPolygon = this.shape === "polygon" && this.points.length > 0;
-    const hasRect = this.shape === "rectangle" && this.rect;
+    const hasPolygon = this.activeShape() === "polygon" && this.points.length > 0;
+    const hasRect = this.activeShape() === "rectangle" && this.rect;
     if (!hasPolygon && !hasRect) {
       return;
     }
@@ -325,7 +431,7 @@ export class CanvasEditor {
     this.context.stroke();
     this.context.setLineDash([]);
 
-    if (this.shape === "polygon") {
+    if (this.activeShape() === "polygon") {
       this.points.forEach((point) => {
         this.context.beginPath();
         this.context.arc(point.x, point.y, this.context.lineWidth * 2.2, 0, Math.PI * 2);
@@ -337,6 +443,27 @@ export class CanvasEditor {
     }
     this.context.restore();
   }
+}
+
+function nearestIndex(points, target) {
+  let best = 0;
+  points.forEach((point, index) => {
+    if (Math.hypot(point.x - target.x, point.y - target.y) < Math.hypot(points[best].x - target.x, points[best].y - target.y)) {
+      best = index;
+    }
+  });
+  return best;
+}
+
+function clampBox(box, canvas) {
+  const x = Math.max(0, Math.floor(box.x));
+  const y = Math.max(0, Math.floor(box.y));
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(canvas.width, Math.ceil(box.x + box.width)) - x),
+    height: Math.max(0, Math.min(canvas.height, Math.ceil(box.y + box.height)) - y)
+  };
 }
 
 function normalizeRect(start, end) {

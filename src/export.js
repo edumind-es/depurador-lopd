@@ -1,11 +1,61 @@
-// Nombre con fecha para que las evidencias de días distintos no coincidan
-export function makeCleanName(index, mimeType) {
-  const extension = mimeType === "image/jpeg" ? "jpg" : "png";
-  return `evidencia_${todayStamp()}_${String(index + 1).padStart(3, "0")}.${extension}`;
+// Áreas habituales de Primaria (LOMLOE, Galicia). El código va en el nombre del archivo.
+export const AREAS = [
+  { codigo: "EF", nombre: "Educación Física" },
+  { codigo: "MAT", nombre: "Matemáticas" },
+  { codigo: "LCL", nombre: "Lengua Castellana" },
+  { codigo: "LGL", nombre: "Lingua Galega" },
+  { codigo: "ING", nombre: "Inglés" },
+  { codigo: "CM", nombre: "Conocimiento del Medio" },
+  { codigo: "EA", nombre: "Educación Artística" },
+  { codigo: "VCE", nombre: "Valores Cívicos y Éticos" },
+  { codigo: "REL", nombre: "Religión / Atención educativa" },
+  { codigo: "TUT", nombre: "Tutoría / General" }
+];
+
+// Texto seguro para nombre de archivo: sin acentos, sin espacios, sin símbolos
+export function limpiarParaNombre(texto, maximo = 30) {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ñ/gi, "n")
+    .replace(/[^a-zA-Z0-9]+/g, "")
+    .slice(0, maximo);
 }
 
-export function todayStamp() {
-  const now = new Date();
+// Prefijo común del lote: 2026-12-10_5A_EF_situacion3
+export function prefijoEvidencia(contexto, fecha = todayStamp()) {
+  return [fecha, limpiarParaNombre(contexto.curso, 10), contexto.area, limpiarParaNombre(contexto.actividad)]
+    .filter(Boolean)
+    .join("_");
+}
+
+export function nombreEvidencia(prefijo, numero, mimeType) {
+  const extension = mimeType === "image/jpeg" ? "jpg" : "png";
+  return `${prefijo}_${String(numero).padStart(3, "0")}.${extension}`;
+}
+
+// Registro CSV sin datos personales: solo fecha, contexto y nombre de archivo
+export const REGISTRO_NOMBRE = "registro_evidencias.csv";
+export const REGISTRO_CABECERA = "fecha;hora;curso;area;actividad;archivo;revisada_sin_datos_personales";
+
+export function filaRegistro(contexto, archivo, momento = new Date()) {
+  const pad = (valor) => String(valor).padStart(2, "0");
+  const hora = `${pad(momento.getHours())}:${pad(momento.getMinutes())}`;
+  return [todayStamp(momento), hora, contexto.curso, contexto.area, contexto.actividad, archivo, "si"]
+    .map(campoCsv)
+    .join(";");
+}
+
+function campoCsv(valor) {
+  const texto = String(valor ?? "");
+  return /[;"\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+}
+
+export function registroCompleto(filas) {
+  return "\uFEFF" + REGISTRO_CABECERA + "\n" + filas.join("\n") + "\n";
+}
+
+export function todayStamp(now = new Date()) {
   const pad = (value) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
@@ -27,7 +77,8 @@ export function canvasToBlob(canvas, mimeType) {
   });
 }
 
-export async function exportCleanImage(canvas, mimeType, index) {
+// Genera la imagen limpia (sin EXIF ni nombre original). El nombre se asigna al guardar.
+export async function exportCleanImage(canvas, mimeType) {
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = canvas.width;
   exportCanvas.height = canvas.height;
@@ -42,7 +93,7 @@ export async function exportCleanImage(canvas, mimeType, index) {
   const blob = await canvasToBlob(exportCanvas, mimeType);
   return {
     blob,
-    name: makeCleanName(index, mimeType),
+    mimeType,
     url: URL.createObjectURL(blob)
   };
 }
@@ -76,7 +127,7 @@ export async function writeBlobToDirectory(directoryHandle, blob, fileName, { ov
 }
 
 // El permiso de la carpeta puede caducar (recarga, USB retirado y reinsertado...)
-async function ensureWritePermission(directoryHandle) {
+export async function ensureWritePermission(directoryHandle) {
   if (!directoryHandle.queryPermission) {
     return;
   }
@@ -108,17 +159,14 @@ async function findFreeName(directoryHandle, fileName) {
   throw new Error("Demasiados archivos con el mismo nombre en la carpeta destino.");
 }
 
-export async function buildZip(items) {
+// archivos: [{ name, blob }]
+export async function buildZip(archivos) {
   if (!window.JSZip) {
     throw new Error("JSZip no esta disponible. Recarga la app una vez con conexion.");
   }
 
   const zip = new window.JSZip();
-  items.forEach((item) => {
-    if (item.exported?.blob) {
-      zip.file(item.exported.name, item.exported.blob);
-    }
-  });
+  archivos.forEach((archivo) => zip.file(archivo.name, archivo.blob));
 
   return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }
