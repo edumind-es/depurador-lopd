@@ -37,3 +37,8 @@ logs/
 .DS_Store
 .idea/
 .vscode/
+
+# Configuración propia del servidor y notas internas: se quedan solo en local
+CLAUDE.md
+deploy/cam.edumind.es.conf
+deploy/install-cam-edumind-root.sh

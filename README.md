@@ -73,13 +73,10 @@ docker compose up -d --build
 curl http://127.0.0.1:3211/healthz
 ```
 
-Para publicar `cam.edumind.es` en el Nginx del host y emitir certificado si falta, ejecutar como root:
-
-```bash
-# script de instalación propio del servidor (no incluido en el repositorio)
-```
-
-El contenedor escucha solo en `127.0.0.1:3211`; el TLS publico queda en el Nginx frontal del servidor.
+El contenedor escucha solo en `127.0.0.1:3211`. Para publicarlo, ponlo detrás del proxy
+inverso de tu servidor (Nginx, Caddy…) con HTTPS: la cámara y el acceso a carpetas
+del navegador solo funcionan en un origen seguro. La configuración concreta del
+servidor de EDUmind no se incluye en este repositorio.
 
 ## Licencia
 
