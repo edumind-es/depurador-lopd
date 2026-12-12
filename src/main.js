@@ -1,4 +1,5 @@
 import { CanvasEditor } from "./canvas.js";
+import { iniciarPie } from "./footer.js";
 import {
   AREAS,
   REGISTRO_CABECERA,
@@ -1193,6 +1194,8 @@ window.addEventListener("beforeunload", (event) => {
     event.returnValue = "";
   }
 });
+
+iniciarPie();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
