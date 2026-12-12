@@ -80,3 +80,11 @@ Para publicar `cam.edumind.es` en el Nginx del host y emitir certificado si falt
 ```
 
 El contenedor escucha solo en `127.0.0.1:3211`; el TLS publico queda en el Nginx frontal del servidor.
+
+## Licencia
+
+Código: AGPL-3.0-or-later o EUPL-1.2, a elegir (ver `LICENSE`). La marca EDUmind® no forma parte de la licencia del software: ver `TRADEMARKS.md`.
+
+Componentes de terceros incluidos, con su propia licencia: ONNX Runtime Web (MIT, Microsoft), JSZip (MIT o GPLv3) y el modelo YuNet de OpenCV Zoo (MIT, `public/models/YUNET_LICENSE.txt`).
+
+EDUMIND® · LUIS VILELA ACUÑA

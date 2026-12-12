@@ -2,6 +2,8 @@
   "name": "depurador-lopd-escolar",
   "version": "1.0.0",
   "private": true,
+  "license": "(AGPL-3.0-or-later OR EUPL-1.2)",
+  "author": "Luis Vilela Acuña <contacto@edumind.es>",
   "description": "PWA local-first para anonimizar imagenes escolares en el navegador.",
   "type": "module",
   "scripts": {
