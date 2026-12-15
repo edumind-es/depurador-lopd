@@ -19,6 +19,12 @@ of this application, each under its own license:
   - JSZip 3.10.1            (c) 2009-2016 Stuart Knightley — MIT License or GPLv3
                             vendor/jszip.min.js (includes pako, MIT)
                             https://github.com/Stuk/jszip
+  - Outfit                  (c) 2021 The Outfit Project Authors — SIL OFL 1.1
+                            public/fonts/Outfit-Variable.woff2
+                            https://github.com/Outfitio/Outfit-Fonts
+  - IBM Plex Mono           (c) 2017 IBM Corp. — SIL OFL 1.1
+                            public/fonts/IBMPlexMono-*.woff2, public/fonts/OFL.txt
+                            https://github.com/IBM/plex
   - YuNet face detector     (c) 2020 Shiqi Yu — MIT License
                             public/models/face_detection_yunet_2023mar.onnx
                             public/models/YUNET_LICENSE.txt

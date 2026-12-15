@@ -79,6 +79,7 @@ async function principal() {
     await suite('enderezar hoja: esquinas y homografía', 'node', ['pruebas/perspectiva.test.mjs'])
     await suite('candado de privacidad', 'node', ['pruebas/privacidad.test.mjs'])
     await suite('versión, autoría y licencia', 'node', ['pruebas/version-licencia.test.mjs'])
+    await suite('aspecto Lámina: papel, tinta y contraste', 'node', ['pruebas/lamina.test.mjs'])
   }
 
   // ── La app compilada, en el navegador ──────────────────────────────
