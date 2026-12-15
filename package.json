@@ -16,10 +16,10 @@
     "version:subir": "node scripts/version.mjs subir"
   },
   "dependencies": {
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.2"
   },
   "devDependencies": {
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "vite": "^7.0.0"
   }
 }
