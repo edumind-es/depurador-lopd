@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.1.0] — 2026-12-15
+
 ### Añadido
 - **Tanda de pruebas** (`npm test`), igual que en MiClase: nombres y registro
   CSV, guardado en carpeta sin pisar nada, enderezar hoja, candado de
@@ -20,6 +22,14 @@ sitios y sella esa sección con la versión y la fecha.
   con las cabeceras de producción.
 - **Integración continua en GitHub**, plantillas de issues y PR, Dependabot y
   ganchos de git.
+- Prueba del **aspecto Lámina**: falla si vuelven las esquinas redondeadas,
+  las sombras, los degradados o los emoji, o si un texto baja de 4,5:1.
+
+### Cambiado
+- **Aspecto EDUmind-Lámina**, el del resto de EDUmind: papel y tinta, franja
+  de los cinco mundos, filetes en vez de tarjetas y el paso o la opción
+  elegida en tinta invertida. Letra Outfit e IBM Plex Mono, servidas desde la
+  propia app (sin Google Fonts). El pie oficial, en papel y tinta y sin emoji.
 
 ## [2.0.0] — 2026-12-12
 
