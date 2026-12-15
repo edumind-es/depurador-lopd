@@ -1,0 +1,45 @@
+# Dependabot: misma política que EDUmind MiClase.
+#
+# - Un PR al mes con TODAS las menores y parches. Si el CI pasa, se fusiona
+#   solo (dependabot-automerge.yml).
+# - Cada versión MAYOR llega en su propio PR y la revisa una persona.
+# - `cooldown`: una versión no se propone hasta pasados unos días desde su
+#   publicación. Las versiones maliciosas o rotas suelen retirarse en ese
+#   plazo.
+#
+# Las librerías de vendor/ (ONNX Runtime Web, JSZip) NO las ve Dependabot: se
+# actualizan a mano, copiando el fichero nuevo y pasando `npm test`.
+#
+# Las actualizaciones de SEGURIDAD no dependen de nada de esto: llegan por su
+# propio canal en cuanto se publica el aviso.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-patch-days: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      menores-y-parches:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      acciones:
+        patterns: ["*"]

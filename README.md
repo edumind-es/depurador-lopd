@@ -52,6 +52,27 @@ npm install
 npm run dev
 ```
 
+## Pruebas
+
+Mismo patrón que EDUmind MiClase: un solo comando y un resumen al final.
+
+```bash
+npm test              # tanda completa (rápidas + la app compilada en el navegador)
+npm run test:rapido   # solo lo que no necesita navegador (segundos)
+npm run test:prod     # comprobación contra https://cam.edumind.es
+```
+
+Incluye un **candado de privacidad** que falla si alguien añade una conexión a
+otro servidor o una forma de enviar datos. GitHub pasa la tanda completa en
+cada PR. Detalles en [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentación
+
+- [PRIVACIDAD.md](PRIVACIDAD.md): qué hace la app con las fotos, comprobable en el código y en las pruebas.
+- [CONTRIBUTING.md](CONTRIBUTING.md): cómo colaborar, con o sin programar.
+- [SECURITY.md](SECURITY.md): cómo avisar de un fallo de seguridad.
+- [CHANGELOG.md](CHANGELOG.md): registro de cambios por versión.
+
 ## Produccion estatica
 
 Puede servirse directamente como archivos estaticos desde esta carpeta. Tambien se puede generar una build con:

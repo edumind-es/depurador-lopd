@@ -1,0 +1,71 @@
+# Integración continua de la Cámara de evidencias LOPD.
+#
+# Corre la misma tanda que `npm test` en local: no hay dos verdades sobre si
+# el proyecto está bien. Es LA pasada de la tanda completa: el gancho local
+# (.githooks/pre-push) solo pasa las rápidas.
+#
+# NO despliega. El despliegue es siempre una decisión manual.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # La misma versión mayor que la imagen de Docker (node:22-alpine)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      # Solo `npm ci`: si el package-lock no cuadra con el package.json, el CI
+      # tiene que fallar en vez de probar otras versiones que las fijadas.
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Solo Chromium: es el único navegador que usan las pruebas.
+      - name: Instalar el navegador
+        run: npx playwright install --with-deps chromium
+
+      # La prueba de caras descarga aquí la foto de ejemplo de YuNet; con
+      # CI=true, si no puede descargarla falla en vez de saltarse.
+      - name: Pruebas
+        run: npm test
+
+      # Si algo falla, los temporales (ZIP descargado, etc.) ayudan a entenderlo.
+      - name: Guardar temporales si ha fallado
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: temporales-pruebas
+          path: /tmp/depurador-pruebas-*/
+          if-no-files-found: ignore
+
+  # Avisos de seguridad de lo que llega a la app publicada. Las herramientas
+  # de compilación y pruebas (--omit=dev) no salen del ordenador que compila.
+  #
+  # Va aparte y NO es un check obligatorio de main: un aviso nuevo en una
+  # librería no debe bloquear el trabajo de nadie, pero se ve en rojo en
+  # cada PR hasta que se arregla. Solo cuentan los altos y críticos.
+  auditoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: npm audit (dependencias de producción)
+        run: npm audit --omit=dev --audit-level=high

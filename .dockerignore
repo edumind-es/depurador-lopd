@@ -4,3 +4,7 @@ dist
 .DS_Store
 npm-debug.log
 *.zip
+# Pruebas y GitHub: no van en la imagen de producción
+pruebas
+.github
+.githooks

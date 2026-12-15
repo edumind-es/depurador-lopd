@@ -1,0 +1,28 @@
+Cámara de evidencias LOPD (EDUmind)
+Copyright (C) 2024-2026 Luis Vilela Acuña <contacto@edumind.es>
+Author: Luis Vilela Acuña
+
+Licensed under AGPL-3.0-or-later OR EUPL-1.2. See LICENSE.
+
+Public source repository:
+https://github.com/edumind-es/depurador-lopd
+
+EDUmind(R), logos and brand assets are reserved trademarks/distinctive
+signs. See TRADEMARKS.md.
+
+Third-party components bundled with the application, NOT under the license
+of this application, each under its own license:
+
+  - ONNX Runtime Web 1.26   (c) Microsoft Corporation — MIT License
+                            vendor/ort.wasm.min.mjs, vendor/ort-wasm-simd-threaded.*
+                            https://github.com/microsoft/onnxruntime
+  - JSZip 3.10.1            (c) 2009-2016 Stuart Knightley — MIT License or GPLv3
+                            vendor/jszip.min.js (includes pako, MIT)
+                            https://github.com/Stuk/jszip
+  - YuNet face detector     (c) 2020 Shiqi Yu — MIT License
+                            public/models/face_detection_yunet_2023mar.onnx
+                            public/models/YUNET_LICENSE.txt
+                            https://github.com/opencv/opencv_zoo
+
+The license notices of these components travel with their files; they do
+not affect the license of this application.

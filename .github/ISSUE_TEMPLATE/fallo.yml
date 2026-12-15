@@ -1,0 +1,48 @@
+name: Reportar un fallo
+description: Algo no funciona como debería
+title: "[Fallo]: "
+labels: ["fallo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. No hace falta que sepas programar: describe lo que viste y con eso basta.
+
+        ⚠️ **No adjuntes fotos con alumnado** ni datos reales (nombres, caras, notas), ni en el texto ni en las capturas. Si el fallo es con una foto concreta, describe qué tenía (por ejemplo «grupo de 20 alumnos a contraluz»).
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué ocurre
+      description: Cuéntalo con tus palabras.
+      placeholder: Al pixelar las caras de una foto de grupo, se queda una sin tapar.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      description: Los pasos que hiciste, en orden.
+      placeholder: |
+        1. Elijo «Carpeta o USB» y la memoria del aula
+        2. Hago una foto del trabajo
+        3. Pulso «Pixelar caras»
+        4. Al guardar, aparece un mensaje de error
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué esperabas que pasara
+    validations:
+      required: true
+  - type: input
+    id: contexto
+    attributes:
+      label: Dónde te ocurre
+      description: Navegador y dispositivo. Si fue en clase, dilo — el contexto de aula importa.
+      placeholder: Chrome en una tablet Android del aula / Safari en iPad
+  - type: textarea
+    id: capturas
+    attributes:
+      label: Capturas
+      description: Opcional. Solo de la pantalla de la app, nunca de fotos con alumnado.
