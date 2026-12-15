@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.1.0] — 2026-12-15
+
 ### Añadido
 - **Tanda de pruebas** (`npm test`), igual que en MiClase: nombres y registro
   CSV, guardado en carpeta sin pisar nada, enderezar hoja, candado de
