@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.1.1] — 2026-12-30
+
 ### Corregido
 - **El pixelado dejaba leer los nombres que tapaba.** El tamaño del bloque
   salía del lado corto de la zona (1/7), así que una línea de texto quedaba
