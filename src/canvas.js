@@ -1,8 +1,12 @@
 import { enderezar, ordenarEsquinas } from "./perspectiva.js";
 
 const COVER_COLOR = "#8f8f8f";
-// Bloques que cruzan la zona al pixelar: pocos bloques = imposible reconocer una cara
-const PIXEL_BLOCKS = 7;
+// Bloques que caben en el lado LARGO de la zona al pixelar. Antes eran 7 en el lado
+// corto: una línea de texto quedaba en decenas de bloques diminutos y el nombre se leía.
+// Con 4 en el lado largo, una línea queda en una sola fila de 4 bloques y una cara en 4x4.
+const PIXEL_BLOCKS = 4;
+// Lado mínimo de un bloque, en píxeles de la foto: las zonas muy pequeñas salen aún más gruesas
+const PIXEL_BLOCK_MIN = 12;
 
 export class CanvasEditor {
   constructor(canvas, onStatus) {
@@ -323,7 +327,7 @@ export class CanvasEditor {
     context.clip();
     if (this.coverStyle === "pixel") {
       // Se reduce la zona a unos pocos bloques (media de color) y se amplía sin suavizar
-      const block = Math.max(6, Math.round(Math.min(bounds.width, bounds.height) / PIXEL_BLOCKS));
+      const block = Math.max(PIXEL_BLOCK_MIN, Math.ceil(Math.max(bounds.width, bounds.height) / PIXEL_BLOCKS));
       const small = document.createElement("canvas");
       small.width = Math.max(1, Math.round(bounds.width / block));
       small.height = Math.max(1, Math.round(bounds.height / block));

@@ -13,6 +13,14 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Corregido
+- **El pixelado dejaba leer los nombres que tapaba.** El tamaño del bloque
+  salía del lado corto de la zona (1/7), así que una línea de texto quedaba
+  en decenas de bloques pequeños y se seguía leyendo, también en la foto
+  guardada. Ahora la zona se reduce a 4 bloques en su lado largo (12 px como
+  mínimo): una línea de texto queda en una sola fila de 4 bloques y una cara
+  en 4 × 4. Prueba nueva sobre la foto exportada (`pruebas/pixelado-ui.test.mjs`).
+
 ## [2.1.0] — 2026-12-15
 
 ### Añadido
