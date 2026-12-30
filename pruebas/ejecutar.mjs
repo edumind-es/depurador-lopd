@@ -87,6 +87,7 @@ async function principal() {
     ['de punta a punta: contexto, revisar, enderezar y ZIP', 'pruebas/flujo-ui.test.mjs'],
     ['carpeta o USB desde la interfaz', 'pruebas/carpeta-ui.test.mjs'],
     ['detección y pixelado de caras', 'pruebas/caras-ui.test.mjs'],
+    ['el pixelado no deja leer lo tapado', 'pruebas/pixelado-ui.test.mjs'],
     ['móvil y tablet: nada se sale de la pantalla', 'pruebas/movil-ui.test.mjs'],
   ]
   if (!soloRapidas && !soloProduccion && conNavegador.some(([nombre]) => seleccionada(nombre))) {

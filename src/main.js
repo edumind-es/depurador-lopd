@@ -942,14 +942,18 @@ async function enableAi() {
     setStatus("Detector de caras preparado. Las imágenes siguen sin salir del dispositivo.");
   } catch (error) {
     console.warn(error);
+    // Sin red y sin el detector guardado: el aviso de siempre para la primera descarga
+    const sinRed = navigator.onLine === false;
     setAiProgress({
       phase: "download",
       percent: 100,
-      message: "No se pudo preparar el detector de caras.",
-      detail: "Revisa conexión, espacio disponible o compatibilidad del navegador. Puedes seguir con la edición manual.",
+      message: sinRed ? "No hay conexión para la primera descarga del detector." : "No se pudo preparar el detector de caras.",
+      detail: sinRed
+        ? "El detector aún no está guardado en este dispositivo. Tapa las caras a mano con Tapar zona, o conéctate una vez para descargarlo."
+        : "Revisa conexión, espacio disponible o compatibilidad del navegador. Puedes seguir con la edición manual.",
       state: "error"
     });
-    setStatus("Detector de caras no disponible aquí. Tapa las caras manualmente con Tapar zona.");
+    setStatus(sinRed ? "La IA local no parece viable ahora mismo." : "Detector de caras no disponible aquí. Tapa las caras manualmente con Tapar zona.");
   } finally {
     enableAiButton.disabled = false;
   }
@@ -1135,10 +1139,12 @@ function updateAiSteps(phase, progressState) {
 
 async function checkAiDownloadReadiness() {
   if (navigator.onLine === false) {
+    // Sin red no se descarta: si el detector ya se usó aquí, el service worker lo tiene
+    // guardado y carga igual. Si no lo tiene, la carga falla y enableAi() da el aviso.
     return {
-      ok: false,
-      message: "No hay conexión para la primera descarga del detector.",
-      detail: "Si el modelo ya estuviera en caché podría funcionar, pero este navegador no permite confirmarlo ahora."
+      ok: true,
+      message: "Sin conexión: se intentará con el detector guardado en este dispositivo.",
+      detail: "Si nunca se ha usado aquí, hará falta conexión la primera vez."
     };
   }
 
