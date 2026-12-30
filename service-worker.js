@@ -1,4 +1,4 @@
-const CACHE_NAME = "depurador-lopd-v7";
+const CACHE_NAME = "depurador-lopd-v8";
 // Ficheros con hash o estables: se sirven desde caché (cache-first)
 const IMMUTABLE_PREFIXES = ["/assets/", "/vendor/", "/icons/", "/models/", "/fonts/"];
 const APP_ASSETS = [

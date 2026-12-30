@@ -48,7 +48,7 @@ try {
 
 const navegador = await navegadorChromium()
 try {
-  const { pagina: p, externas, errores } = await paginaVigilada(navegador, BASE, { viewport: { width: 1280, height: 1000 } })
+  const { pagina: p, contexto, externas, errores } = await paginaVigilada(navegador, BASE, { viewport: { width: 1280, height: 1000 } })
   await p.goto(BASE)
   await rellenarContexto(p)
   await anadirFotos(p, [{ name: 'grupo.jpg', mimeType: 'image/jpeg', buffer: foto }])
@@ -92,6 +92,21 @@ try {
   await p.click('#undoButton')
   const otraVez = await esperarCaras(p, 180000)
   ok(/^\d+ cara\(s\) detectada/.test(otraVez), 'al deshacer, vuelve a buscar y las marca otra vez', otraVez)
+
+  // Hasta la 2.1.0, sin red la app ni lo intentaba aunque tuviera el detector guardado
+  console.log('\nSin conexión, con el detector ya usado')
+  await p.reload() // segunda carga con red: el service worker ya guarda la app entera
+  await p.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await p.waitForLoadState('networkidle')
+  await contexto.setOffline(true)
+  await p.reload()
+  ok(await p.evaluate(() => navigator.onLine) === false, 'el navegador está de verdad sin red')
+  await rellenarContexto(p)
+  await anadirFotos(p, [{ name: 'grupo.jpg', mimeType: 'image/jpeg', buffer: foto }])
+  await p.click('#toReviewButton')
+  const sinRed = await esperarCaras(p, 180000)
+  ok(Number(sinRed.match(/^(\d+) cara\(s\) detectada/)?.[1] || 0) >= MINIMO_CARAS, 'busca y encuentra las caras sin red', sinRed)
+  await contexto.setOffline(false)
 
   console.log('\nNada sale del dispositivo')
   ok(externas.length === 0, 'ni una petición a otro servidor (el modelo se sirve desde la propia app)', externas.slice(0, 5).join(', '))
