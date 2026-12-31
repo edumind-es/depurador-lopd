@@ -101,7 +101,7 @@ servidor de EDUmind no se incluye en este repositorio.
 
 ## Licencia
 
-Código: AGPL-3.0-or-later o EUPL-1.2, a elegir (ver `LICENSE`). La marca EDUmind® no forma parte de la licencia del software: ver `TRADEMARKS.md`.
+Código: AGPL-3.0-or-later o EUPL-1.2, a elegir (ver `LICENSE`). Puedes usar la app y compartirla gratis con su nombre y su logo, sin pedir permiso. Si publicas una versión modificada, ponle otro nombre y otro logo. Para usar la marca con fines comerciales, pide permiso: ver `TRADEMARKS.md`.
 
 Componentes de terceros incluidos, con su propia licencia: ONNX Runtime Web (MIT, Microsoft), JSZip (MIT o GPLv3) y el modelo YuNet de OpenCV Zoo (MIT, `public/models/YUNET_LICENSE.txt`).
 
