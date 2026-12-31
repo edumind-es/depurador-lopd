@@ -1,8 +1,84 @@
-# Cámara de evidencias LOPD (Depurador LOPD Escolar)
+# Cámara de evidencias
 
-PWA local-first para capturar evidencias de aprendizaje ya anonimizadas, sin subirlas al servidor. Todo el trabajo se hace en el navegador con JavaScript, Canvas y APIs locales.
+[![Cámara de evidencias. Enseña el trabajo. No las caras.](docs/capturas/portada.jpg)](https://cam.edumind.es)
 
-## Uso: 3 pasos (multidispositivo)
+Haz fotos de los trabajos de clase y tapa las caras y los nombres antes de guardarlas.
+Es gratis, no pide cuenta y las fotos no salen de tu aparato.
+
+**[Abrir Cámara](https://cam.edumind.es)** · [Tus datos](#dónde-están-los-datos) · [Escribir a Luis](mailto:contacto@edumind.es)
+
+## De la foto al trabajo
+
+![La app marca dos caras en rojo, las pixela, se tapa el nombre del mural y se deja solo el trabajo sobre fondo blanco](docs/capturas/caras-nombre-trabajo.gif)
+
+La app busca las caras y las pixela con un botón. El nombre lo tapas tú. Después puedes quedarte solo con el trabajo.
+En la imagen va acelerado.
+
+## Así es por dentro
+
+| | |
+|---|---|
+| [![Dos caras dibujadas, marcadas en rojo, y el botón para pixelarlas](docs/capturas/caras.png)](docs/capturas/caras.png)<br>**Busca las caras**<br>Las marca en rojo al abrir la foto. | [![Las caras y el nombre del mural, pixelados](docs/capturas/nombre-tapado.png)](docs/capturas/nombre-tapado.png)<br>**Tapa el nombre**<br>Arrastra encima y aplica. |
+| [![El mural solo, sobre fondo blanco](docs/capturas/trabajo.png)](docs/capturas/trabajo.png)<br>**Aísla el trabajo**<br>El resto de la foto queda en blanco. | [![Una hoja torcida sobre la mesa con las cuatro esquinas marcadas](docs/capturas/enderezar.png)](docs/capturas/enderezar.png)<br>**Endereza la hoja**<br>Toca las cuatro esquinas. |
+| [![Formulario con curso, área, actividad y destino](docs/capturas/contexto.png)](docs/capturas/contexto.png)<br>**Pon el contexto**<br>Curso, área y actividad dan nombre al archivo. | [![La hoja ya recta y sin nombre, con dos fotos revisadas listas para descargar](docs/capturas/guardar.png)](docs/capturas/guardar.png)<br>**Revisa y guarda**<br>Solo se guardan las fotos que has revisado. |
+
+Los nombres y los datos de las capturas son inventados. Las personas son dibujos.
+
+## Qué más hace
+
+- **Guarda donde elijas:** en una carpeta o un USB, con el menú Compartir o en Descargas. Solo te ofrece lo que admite tu navegador.
+- **Nombra los archivos sola,** con fecha, curso, área y actividad. Sin nombres de alumnado.
+- **Quita la información oculta de la foto,** como el lugar donde se hizo.
+- **Añade una lista de lo guardado,** que se abre con una hoja de cálculo.
+- **Funciona sin conexión** después de haber buscado caras una vez con internet.
+
+## Antes de usarlo en clase
+
+**Mira cada foto antes de marcarla como revisada.** El detector puede saltarse una cara de perfil, pequeña o medio tapada, y no busca nombres. Una cara tapada tampoco lo resuelve todo: la ropa, un cartel o el lugar también pueden decir quién es.
+
+La primera vez descarga unos 13 MB. Ábrela con wifi y prueba una foto antes de ir al aula.
+
+En el móvil se usa la cámara del propio aparato. Haz una foto de prueba y mira si la galería ha guardado una copia.
+
+Las fotos sin guardar se pierden al cerrar o recargar la app.
+
+## Dónde están los datos
+
+- **Mientras trabajas**, las fotos están solo en la memoria de tu aparato. La app no las envía a ningún servidor.
+- **Al guardar**, quedan donde tú elijas.
+- **Si marcas «Recordar»**, tu navegador guarda el curso, el área y la carpeta. Nunca las fotos.
+
+El riesgo está después de guardar. Si envías la foto a Drive, a OneDrive o a un grupo, ya depende de ese servicio y de quien la reciba. También se guarda lo que hayas dejado sin tapar.
+
+La app ayuda a mostrar menos datos, pero no sustituye las normas de tu centro ni los permisos de las familias. El detalle está en [Privacidad](PRIVACIDAD.md).
+
+## ¿Qué necesitas?
+
+| Tu caso | Ve aquí |
+|---|---|
+| Quiero probarla ahora | [Abre Cámara](https://cam.edumind.es) con una foto en la que no salga nadie |
+| Quiero guardar en un USB | Usa Chrome o Edge en un ordenador |
+| Tengo que explicarla en el centro | [Privacidad](PRIVACIDAD.md) |
+| Algo falla o no se entiende | [Cuéntalo aquí](https://github.com/edumind-es/depurador-lopd/issues), sin fotos de alumnado |
+
+## ¿Puedo usarlo y cambiarlo?
+
+Sí. Puedes usarlo, copiarlo, cambiarlo y compartirlo. Si publicas una versión tuya, comparte también su código con la misma libertad. La licencia es doble, AGPL-3.0 o posterior o EUPL-1.2, [a tu elección](LICENSE).
+
+EDUmind® es marca registrada. Puedes usar la app y compartirla gratis con su nombre y su logo, sin pedir permiso. Si publicas una versión modificada, ponle otro nombre y otro logo. Para usar la marca con fines comerciales, [pide permiso](TRADEMARKS.md).
+
+Cámara de evidencias es un proyecto personal, no un producto oficial de ninguna administración.
+
+**EDUmind® · Luis Vilela Acuña**
+
+<details>
+<summary><b>Para quien programa</b></summary>
+
+Versión del código: 2.1.1 · [Cambios](CHANGELOG.md) · [Privacidad](PRIVACIDAD.md) · [Seguridad](SECURITY.md) · [Colaborar](CONTRIBUTING.md)
+
+JavaScript sin framework, Canvas y ONNX Runtime Web, compilado con Vite. No tiene servidor: son archivos estáticos.
+
+### Uso: 3 pasos (multidispositivo)
 
 1. **Contexto.** Curso, área y actividad. Con ellos se forma el nombre de cada archivo
    (`2026-12-10_5A_EF_Situacion3Saltos_001.jpg`). No se escriben nombres de alumnos.
@@ -25,7 +101,7 @@ En carpeta se acumula en `registro_evidencias.csv`; al compartir o descargar va 
 
 Limitación técnica: la PWA no puede certificar que la carpeta elegida sea físicamente una memoria USB.
 
-## Privacidad
+### Privacidad
 
 - Las imagenes no se envian al servidor.
 - No se usan formularios ni APIs externas para procesar imagenes.
@@ -45,14 +121,14 @@ Limitación técnica: la PWA no puede certificar que la carpeta elegida sea fís
 
 Aviso: esta herramienta ayuda a minimizar datos personales, pero la revision final corresponde al usuario.
 
-## Desarrollo
+### Desarrollo
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Pruebas
+### Pruebas
 
 Mismo patrón que EDUmind MiClase: un solo comando y un resumen al final.
 
@@ -66,14 +142,14 @@ Incluye un **candado de privacidad** que falla si alguien añade una conexión a
 otro servidor o una forma de enviar datos. GitHub pasa la tanda completa en
 cada PR. Detalles en [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Documentación
+### Documentación
 
 - [PRIVACIDAD.md](PRIVACIDAD.md): qué hace la app con las fotos, comprobable en el código y en las pruebas.
 - [CONTRIBUTING.md](CONTRIBUTING.md): cómo colaborar, con o sin programar.
 - [SECURITY.md](SECURITY.md): cómo avisar de un fallo de seguridad.
 - [CHANGELOG.md](CHANGELOG.md): registro de cambios por versión.
 
-## Produccion estatica
+### Produccion estatica
 
 Puede servirse directamente como archivos estaticos desde esta carpeta. Tambien se puede generar una build con:
 
@@ -85,7 +161,7 @@ El `service-worker.js` cachea la aplicacion para que funcione offline tras la pr
 
 El detector de caras se descarga del propio servidor la primera vez que se usa; después funciona sin conexión.
 
-## Produccion Docker
+### Produccion Docker
 
 La app esta preparada para ejecutarse como contenedor Nginx estatico:
 
@@ -99,10 +175,8 @@ inverso de tu servidor (Nginx, Caddy…) con HTTPS: la cámara y el acceso a car
 del navegador solo funcionan en un origen seguro. La configuración concreta del
 servidor de EDUmind no se incluye en este repositorio.
 
-## Licencia
+### Material de terceros
 
-Código: AGPL-3.0-or-later o EUPL-1.2, a elegir (ver `LICENSE`). Puedes usar la app y compartirla gratis con su nombre y su logo, sin pedir permiso. Si publicas una versión modificada, ponle otro nombre y otro logo. Para usar la marca con fines comerciales, pide permiso: ver `TRADEMARKS.md`.
+ONNX Runtime Web (MIT, Microsoft), JSZip (MIT o GPLv3) y el modelo YuNet de OpenCV Zoo (MIT, `public/models/YUNET_LICENSE.txt`). Tipografías con licencia OFL (`public/fonts/OFL.txt`).
 
-Componentes de terceros incluidos, con su propia licencia: ONNX Runtime Web (MIT, Microsoft), JSZip (MIT o GPLv3) y el modelo YuNet de OpenCV Zoo (MIT, `public/models/YUNET_LICENSE.txt`).
-
-EDUMIND® · LUIS VILELA ACUÑA
+</details>
